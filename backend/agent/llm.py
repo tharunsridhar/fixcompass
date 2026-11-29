@@ -16,6 +16,8 @@ from agent.providers.base import Provider, ProviderError, Reply, Tool
 MAX_WAIT_SECONDS = 300  # starting value. A longer wait means a daily limit, so the run stops.
 RETRIES = 3
 DAILY = re.compile(r"per day|\bTPD\b|\bRPD\b", re.IGNORECASE)
+# Some services refuse the whole reply when the model writes a tool call they cannot accept.
+BAD_TOOL_CALL = re.compile(r"tool_use_failed|tool call validation|failed to call a function", re.IGNORECASE)
 
 
 class FatalError(Exception):
@@ -24,6 +26,10 @@ class FatalError(Exception):
 
 class RequestTooLarge(FatalError):
     """The request holds more tokens than the provider accepts. A smaller one may work."""
+
+
+class BadToolCall(Exception):
+    """The service refused the reply because of the model's tool call. The next try may be fine."""
 
 
 class CallFailed(Exception):
@@ -107,6 +113,8 @@ class LLM:
                     if failures > RETRIES:
                         raise CallFailed(str(error)) from None
                     wait = 2.0 ** (failures - 1)
+                elif error.status == 400 and BAD_TOOL_CALL.search(str(error)):
+                    raise BadToolCall(str(error)) from None
                 else:
                     kind = RequestTooLarge if error.status == 413 else FatalError
                     raise kind(f"The model request was refused ({error.status}): {error}") from None

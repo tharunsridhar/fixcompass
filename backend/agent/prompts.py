@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from schema import Rule
 
-PROMPT_VERSION = 1  # change it whenever any text here changes
+PROMPT_VERSION = 2  # change it whenever any text here changes
 ISSUE_BODY_LIMIT = 8_000  # characters, starting value
 REMINDER = "Call a tool. When you know the files, call submit."
 

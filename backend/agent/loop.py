@@ -1,18 +1,21 @@
 """The agent: ask the model, run the tools it calls, stop when it submits files."""
 
 import json
-from collections.abc import Callable, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from schema import Rule
 
 from agent import prompts, tools
-from agent.llm import LLM, CallFailed, RequestTooLarge, estimate_tokens
-from agent.providers.base import REFUSED, Reply, ToolCall, ToolResult
+from agent.llm import LLM, BadToolCall, CallFailed, RequestTooLarge, estimate_tokens
+from agent.providers.base import REFUSED, Reply, Tool, ToolCall, ToolResult
 
 MAX_STEPS = 12
 TRIM_TOKENS = 6_000  # starting value
+NOTE_CHARS = 160  # starting value: what is remembered of a removed result
+SUBMIT_ONLY = tuple(tool for tool in tools.TOOLS if tool.name == "submit")
 REMOVED = "[removed to save tokens]"
 SHORTENED = "\n[cut to save tokens]"
 SHORTEST_RESULT = 400  # characters kept of a new result that has to be shortened
@@ -74,11 +77,37 @@ def request_estimate(system: str, history: list[dict[str, Any]]) -> int:
     return estimate_tokens(system, history, [tool.parameters for tool in tools.TOOLS])
 
 
-def trim(system: str, history: list[dict[str, Any]], keep_from: int, scale: float = 1.0) -> None:
+def note_for(name: str, result: str, ok: bool) -> str:
+    """One short line saying what a result showed, kept after the result itself is removed."""
+    if not ok:
+        text = f"{name} failed: {result}"
+    elif name == "search_code":
+        paths = re.findall(r"^(?:likely file: (.+)|([^\n:\[]+):\d+:.*)$", result, re.MULTILINE)
+        found = dict.fromkeys(ranked or matched for ranked, matched in paths)
+        text = f"search found: {', '.join(found) or 'nothing'}"
+    elif name == "read_file":
+        header = result.split("\n", 1)[0]
+        defined = re.findall(
+            r"^\d+:\s*(?:export\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)", result, re.MULTILINE
+        )
+        text = f"read {header}" + (f"; defines {', '.join(defined)}" if defined else "")
+    else:
+        text = f"{name} showed: {result}"
+    return " ".join(text.split())[:NOTE_CHARS]
+
+
+def trim(
+    system: str,
+    history: list[dict[str, Any]],
+    keep_from: int,
+    scale: float = 1.0,
+    notes: Mapping[int, str] | None = None,
+) -> None:
     """Make the request fit. Every message and id stays.
 
-    The oldest tool results are emptied first. If the newest ones are still too much, they are
-    shortened. `scale` is how many real tokens the provider counted for each estimated one.
+    The oldest tool results are replaced by their notes first. If the newest ones are still too
+    much, they are shortened. `scale` is how many real tokens the provider counted for each
+    estimated one.
     """
 
     def over() -> int:
@@ -94,7 +123,8 @@ def trim(system: str, history: list[dict[str, Any]], keep_from: int, scale: floa
         if over() <= 0:
             return
         if _is_tool_result(message):
-            replace(position, REMOVED)
+            note = (notes or {}).get(position)
+            replace(position, f"{REMOVED} {note}" if note else REMOVED)
     newest = [i for i in range(keep_from, len(history)) if _is_tool_result(history[i])]
     # The longest result is halved each time, until the request fits or nothing gets shorter.
     while newest and over() > 0:
@@ -128,20 +158,31 @@ def run(
     newest = len(history)  # the results from here on are never trimmed
     refused_submit = False
     scale = 1.0  # real tokens for each estimated token, learned from the replies
+    notes: dict[int, str] = {}  # position in the history -> what that result showed
 
     for number in range(1, max_steps + 1):
+        # On the last step only submit is offered. A provider whose history cannot be edited
+        # keeps the same tools throughout.
+        last = number == max_steps and llm.provider.can_trim_history
+        offered = SUBMIT_ONLY if last else tools.TOOLS
+        left = prompts.steps_left(max_steps - number)
         try:
-            reply, scale = _ask(llm, system, history, newest, scale)
+            reply, scale = _ask(llm, system, history, newest, scale, notes, offered)
         except CallFailed as error:
             outcome.status, outcome.error = "provider_error", str(error)
             return outcome
+        except BadToolCall as error:
+            outcome.error = str(error)
+            history.append({"role": "user", "content": f"{prompts.REMINDER} {left}"})
+            on_step(number, "bad tool call", outcome)
+            continue
+        outcome.error = None
         outcome.count(reply)
         if reply.stop == REFUSED:
             outcome.status = "refused"
             return outcome
         if reply.assistant_message.get("content") != []:
             history.append(reply.assistant_message)
-        left = prompts.steps_left(max_steps - number)
         newest = len(history)
         if not reply.tool_calls:
             history.append({"role": "user", "content": f"{prompts.REMINDER} {left}"})
@@ -149,6 +190,7 @@ def run(
             continue
 
         results: list[ToolResult] = []
+        remembered: list[str] = []
         for call in reply.tool_calls:
             result, ok = _use_tool(repo, sha, call, outcome)
             outcome.steps.append(
@@ -171,23 +213,35 @@ def run(
                 refused_submit = True
                 result += " Correct it and submit once more."
             results.append(ToolResult(call.id, result, is_error=not ok))
+            remembered.append(note_for(call.name, result, ok))
         results[-1].content += f"\n{left}"
-        history.extend(llm.provider.tool_result_messages(results))
+        messages = llm.provider.tool_result_messages(results)
+        if len(messages) == len(results):
+            notes.update(enumerate(remembered, start=len(history)))
+        else:  # several results travel in one message
+            notes[len(history)] = "; ".join(remembered)
+        history.extend(messages)
     return outcome
 
 
 def _ask(
-    llm: LLM, system: str, history: list[dict[str, Any]], newest: int, scale: float
+    llm: LLM,
+    system: str,
+    history: list[dict[str, Any]],
+    newest: int,
+    scale: float,
+    notes: Mapping[int, str],
+    offered: Sequence[Tool],
 ) -> tuple[Reply, float]:
     """One model reply, making the request smaller if the provider says it is too large."""
     can_trim = llm.provider.can_trim_history
     tries = 0
     while True:
         if can_trim:
-            trim(system, history, newest, scale)
+            trim(system, history, newest, scale, notes)
         estimate = request_estimate(system, history)
         try:
-            reply = llm.complete(system, history, tools.TOOLS)
+            reply = llm.complete(system, history, offered)
         except RequestTooLarge:
             if not can_trim or tries >= SHRINK_TRIES:
                 raise

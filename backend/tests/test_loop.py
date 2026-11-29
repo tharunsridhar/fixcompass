@@ -2,7 +2,7 @@ import json
 
 import pytest
 from agent import loop, prompts, session, tools
-from agent.llm import LLM, RequestTooLarge
+from agent.llm import LLM, FatalError, RequestTooLarge
 from agent.providers import registry
 from agent.providers.base import REFUSED, ProviderError, Reply, ToolCall
 from agent.providers.fake import FakeProvider, calls, says
@@ -135,8 +135,8 @@ def test_lp_07_trimming_keeps_every_call_id(tiny_repo, tmp_path):
     history = provider.requests[-1]["history"]
     results = [message for message in history if message["role"] == "tool"]
     assert [message["tool_call_id"] for message in results] == [f"{n}-1" for n in range(8)]
-    assert results[0]["content"] == loop.REMOVED
-    assert results[-1]["content"] != loop.REMOVED
+    assert results[0]["content"].startswith(loop.REMOVED)
+    assert not results[-1]["content"].startswith(loop.REMOVED)
     assert len(history) == 1 + 8 * 2
     assert outcome.status == "submitted"
 
@@ -144,7 +144,7 @@ def test_lp_07_trimming_keeps_every_call_id(tiny_repo, tmp_path):
 def test_lp_08_history_that_cannot_be_trimmed_is_unchanged(tiny_repo, tmp_path):
     _, provider = run(tiny_repo, tmp_path, big_history(tiny_repo), trim=False)
     results = [m for m in provider.requests[-1]["history"] if m["role"] == "tool"]
-    assert all(message["content"] != loop.REMOVED for message in results)
+    assert not any(message["content"].startswith(loop.REMOVED) for message in results)
 
 
 def test_lp_10_the_prompt_holds_no_answer(tiny_repo, tmp_path):
@@ -313,3 +313,88 @@ def test_shortening_ends_when_nothing_gets_shorter(length):
     ]
     loop.trim("system", history, 1, scale=1_000)
     assert len(history[1]["content"]) <= length + len("\n[3 steps left]")
+
+
+def offered(provider):
+    return [[tool.name for tool in request["tools"]] for request in provider.requests]
+
+
+def test_only_submit_is_offered_on_the_last_step(tiny_repo, tmp_path):
+    replies = [look(prefix="1"), look(prefix="2"), submit()]
+    outcome, provider = run(tiny_repo, tmp_path, replies, max_steps=3)
+    assert outcome.status == "submitted"
+    assert len(offered(provider)[0]) == 5 and len(offered(provider)[1]) == 5
+    assert offered(provider)[2] == ["submit"]
+
+
+def test_history_that_cannot_be_edited_keeps_every_tool(tiny_repo, tmp_path):
+    replies = [look(prefix="1"), submit()]
+    _, provider = run(tiny_repo, tmp_path, replies, max_steps=2, trim=False)
+    assert [len(names) for names in offered(provider)] == [5, 5]
+
+
+REFUSED_CALL = ProviderError("Failed to call a function. code: tool_use_failed", 400)
+
+
+def test_a_refused_tool_call_uses_a_step_and_continues(tiny_repo, tmp_path):
+    outcome, provider = run(tiny_repo, tmp_path, [REFUSED_CALL, submit()])
+    assert outcome.status == "submitted" and outcome.error is None
+    assert provider.requests[1]["history"][-1] == {
+        "role": "user",
+        "content": f"{prompts.REMINDER} [11 steps left]",
+    }
+
+
+def test_a_refused_tool_call_on_the_last_step_is_a_step_limit(tiny_repo, tmp_path):
+    outcome, _ = run(tiny_repo, tmp_path, [look(), REFUSED_CALL], max_steps=2)
+    assert outcome.status == "step_limit" and "tool_use_failed" in outcome.error
+
+
+def test_another_bad_request_still_stops(tiny_repo, tmp_path):
+    with pytest.raises(FatalError):
+        run(tiny_repo, tmp_path, [ProviderError("no such model", 400)])
+
+
+def test_a_removed_result_keeps_a_note_of_what_it_showed(tiny_repo, tmp_path):
+    replies = big_history(tiny_repo)
+    _, provider = run(tiny_repo, tmp_path, [look(prefix="first"), *replies])
+    results = [m for m in provider.requests[-1]["history"] if m["role"] == "tool"]
+    assert results[0]["content"].startswith(f"{loop.REMOVED} search found: ")
+    assert "src/store.py" in results[0]["content"]
+    assert results[1]["content"].startswith(f"{loop.REMOVED} read big.txt, lines 1 to ")
+    assert len(results[1]["content"]) <= len(loop.REMOVED) + 1 + loop.NOTE_CHARS
+
+
+@pytest.mark.parametrize(
+    "name, result, ok, note",
+    [
+        (
+            "search_code",
+            "a/b.py:3:x = 1\na/b.py:9:y\n[2 more matching lines not shown]\nlikely file: c.py",
+            True,
+            "search found: a/b.py, c.py",
+        ),
+        ("search_code", "Nothing found.", True, "search found: nothing"),
+        (
+            "read_file",
+            "a.py, lines 1 to 3 of 3\n1: class Store:\n2:     def save(self):\n3:         pass",
+            True,
+            "read a.py, lines 1 to 3 of 3; defines Store, save",
+        ),
+        ("list_dir", "src/\nREADME.md", True, "list_dir showed: src/ README.md"),
+        ("read_file", "There is no file 'x'.", False, "read_file failed: There is no file 'x'."),
+    ],
+)
+def test_notes(name, result, ok, note):
+    assert loop.note_for(name, result, ok) == note
+
+
+def test_json_mode_results_keep_their_start_and_note():
+    start = loop.JSON_RESULT_STARTS[0]
+    history = [
+        {"role": "user", "content": "issue"},
+        {"role": "user", "content": f"{start}\n{'x' * 40_000}"},
+        {"role": "assistant", "content": "next"},
+    ]
+    loop.trim("system", history, 2, notes={1: "read a.py"})
+    assert history[1]["content"] == f"{start}\n{loop.REMOVED} read a.py"
