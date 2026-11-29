@@ -164,6 +164,11 @@ def run(
         # On the last two steps only submit is offered, so one refused reply still leaves a try.
         # A provider whose history cannot be edited keeps the same tools throughout.
         last = number >= max_steps - 1 and llm.provider.can_trim_history
+        if last and number == max_steps - 1:
+            # Some models go on calling the tools they used before. Starting again with a summary
+            # leaves them nothing to copy.
+            history = [{"role": "user", "content": prompts.final_request(issue, list(notes.values()))}]
+            newest, notes = len(history), {}
         offered = SUBMIT_ONLY if last else tools.TOOLS
         left = prompts.steps_left(max_steps - number)
         try:

@@ -436,3 +436,20 @@ def test_near_the_end_the_reminder_asks_for_the_answer(tiny_repo, tmp_path):
     assert outcome.status == "submitted"
     last = provider.requests[2]["history"][-1]["content"]
     assert last == f"{prompts.LAST_REMINDER} [1 step left: call submit now]"
+
+
+def test_the_last_steps_start_again_with_a_summary(tiny_repo, tmp_path):
+    replies = [look(prefix="1"), calls(("read_file", {"path": "src/store.py"}), prefix="2"), submit()]
+    outcome, provider = run(tiny_repo, tmp_path, replies, max_steps=4)
+    assert outcome.status == "submitted"
+    history = provider.requests[2]["history"]
+    assert [message["role"] for message in history] == ["user"]
+    text = history[0]["content"]
+    assert text.startswith("History lost")
+    assert "search found: src/store.py" in text and "read src/store.py, lines 1 to 2 of 2" in text
+    assert prompts.LAST_REMINDER in text
+
+
+def test_a_provider_whose_history_cannot_be_edited_does_not_start_again(tiny_repo, tmp_path):
+    _, provider = run(tiny_repo, tmp_path, [look(), submit()], max_steps=3, trim=False)
+    assert len(provider.requests[1]["history"]) == 3
