@@ -16,6 +16,8 @@ REPOS_DIR = DATA_DIR / "repos"
 RAW_DIR = DATA_DIR / "raw"
 CACHE_DIR = DATA_DIR / "cache"
 RUNS_DIR = DATA_DIR / "runs"
+CASES_FILE = DATA_DIR / "cases.jsonl"
+REJECTED_FILE = DATA_DIR / "rejected.jsonl"
 
 
 class ConfigError(Exception):
