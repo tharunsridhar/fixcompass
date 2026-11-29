@@ -2,7 +2,7 @@ import json
 
 import pytest
 from agent import loop, prompts, session, tools
-from agent.llm import LLM
+from agent.llm import LLM, RequestTooLarge
 from agent.providers import registry
 from agent.providers.base import REFUSED, ProviderError, Reply, ToolCall
 from agent.providers.fake import FakeProvider, calls, says
@@ -254,3 +254,62 @@ def test_the_tools_offered_to_the_model():
         "file_history",
         "submit",
     ]
+
+
+def sizes(provider):
+    return [loop.request_estimate(item["system"], item["history"]) for item in provider.requests]
+
+
+def test_the_real_token_count_makes_later_requests_smaller(tiny_repo, tmp_path):
+    reads = big_history(tiny_repo)
+    _, plain = run(tiny_repo, tmp_path / "a", reads)
+    for reply in reads:
+        reply.input_tokens = loop.TRIM_TOKENS  # the provider counts far more than the estimate
+    _, counted = run(tiny_repo, tmp_path / "b", reads)
+    assert sizes(counted)[-1] < sizes(plain)[-1]
+    assert len(counted.requests[-1]["history"]) == len(plain.requests[-1]["history"])
+
+
+def test_a_request_that_is_too_large_is_made_smaller(tiny_repo, tmp_path):
+    reads = big_history(tiny_repo)
+    too_large = ProviderError("Request too large", 413)
+    outcome, provider = run(tiny_repo, tmp_path, [*reads[:3], too_large, *reads[3:]])
+    assert outcome.status == "submitted"
+    assert sizes(provider)[4] < sizes(provider)[3]
+
+
+def test_a_request_that_never_fits_stops(tiny_repo, tmp_path):
+    with pytest.raises(RequestTooLarge):
+        run(tiny_repo, tmp_path, [ProviderError("Request too large", 413)] * 3)
+
+
+def test_history_that_cannot_be_trimmed_does_not_retry(tiny_repo, tmp_path):
+    with pytest.raises(RequestTooLarge):
+        run(tiny_repo, tmp_path, [ProviderError("Request too large", 413)], trim=False)
+
+
+@pytest.mark.parametrize("json_mode", [False, True])
+def test_new_results_that_are_too_long_are_shortened(json_mode):
+    long = "x" * 40_000 + "\n[3 steps left]"
+    if json_mode:
+        result = {"role": "user", "content": f"{loop.JSON_RESULT_STARTS[0]}\n{long}"}
+    else:
+        result = {"role": "tool", "tool_call_id": "c1", "content": long}
+    history = [{"role": "user", "content": "issue"}, result]
+    loop.trim("system", history, 1)
+    assert loop.request_estimate("system", history) <= loop.TRIM_TOKENS
+    assert loop.SHORTENED.strip() in history[1]["content"]
+    assert history[1]["content"].endswith("[3 steps left]")
+    assert history[1].get("tool_call_id") == result.get("tool_call_id")
+    if json_mode:
+        assert history[1]["content"].startswith(loop.JSON_RESULT_STARTS[0])
+
+
+@pytest.mark.parametrize("length", [10, 400, 430, 500, 900])
+def test_shortening_ends_when_nothing_gets_shorter(length):
+    history = [
+        {"role": "user", "content": "issue"},
+        {"role": "tool", "tool_call_id": "c1", "content": "x" * length + "\n[3 steps left]"},
+    ]
+    loop.trim("system", history, 1, scale=1_000)
+    assert len(history[1]["content"]) <= length + len("\n[3 steps left]")

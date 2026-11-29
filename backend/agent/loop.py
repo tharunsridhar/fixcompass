@@ -8,12 +8,16 @@ from typing import Any
 from schema import Rule
 
 from agent import prompts, tools
-from agent.llm import LLM, CallFailed, estimate_tokens
+from agent.llm import LLM, CallFailed, RequestTooLarge, estimate_tokens
 from agent.providers.base import REFUSED, Reply, ToolCall, ToolResult
 
 MAX_STEPS = 12
 TRIM_TOKENS = 6_000  # starting value
 REMOVED = "[removed to save tokens]"
+SHORTENED = "\n[cut to save tokens]"
+SHORTEST_RESULT = 400  # characters kept of a new result that has to be shortened
+SHRINK_TRIES = 2
+SHRINK_STEP = 1.3
 JSON_RESULT_STARTS = ("Result of the tool call:", "Error of the tool call:")
 
 
@@ -66,17 +70,44 @@ def _is_tool_result(message: dict[str, Any]) -> bool:
     )
 
 
-def trim(system: str, history: list[dict[str, Any]], keep_from: int) -> None:
-    """Empty the oldest tool results until the request fits. Every message and id stays."""
-    definitions = [tool.parameters for tool in tools.TOOLS]
+def request_estimate(system: str, history: list[dict[str, Any]]) -> int:
+    return estimate_tokens(system, history, [tool.parameters for tool in tools.TOOLS])
+
+
+def trim(system: str, history: list[dict[str, Any]], keep_from: int, scale: float = 1.0) -> None:
+    """Make the request fit. Every message and id stays.
+
+    The oldest tool results are emptied first. If the newest ones are still too much, they are
+    shortened. `scale` is how many real tokens the provider counted for each estimated one.
+    """
+
+    def over() -> int:
+        return int(request_estimate(system, history) * scale) - TRIM_TOKENS
+
+    def replace(position: int, content: str) -> None:
+        message = history[position]
+        if message["role"] == "user":  # JSON mode: keep the start that marks a tool result
+            content = f"{JSON_RESULT_STARTS[0]}\n{content}"
+        history[position] = {**message, "content": content}
+
     for position, message in enumerate(history[:keep_from]):
-        if estimate_tokens(system, history, definitions) <= TRIM_TOKENS:
+        if over() <= 0:
             return
         if _is_tool_result(message):
-            if message["role"] == "user":
-                history[position] = {**message, "content": f"{JSON_RESULT_STARTS[0]}\n{REMOVED}"}
-            else:
-                history[position] = {**message, "content": REMOVED}
+            replace(position, REMOVED)
+    newest = [i for i in range(keep_from, len(history)) if _is_tool_result(history[i])]
+    # The longest result is halved each time, until the request fits or nothing gets shorter.
+    while newest and over() > 0:
+        position = max(newest, key=lambda i: len(history[i]["content"]))
+        content = history[position]["content"]
+        if history[position]["role"] == "user":
+            content = content.split("\n", 1)[1]
+        tail = content.rsplit("\n", 1)[-1]
+        steps = f"\n{tail}" if tail.startswith("[") and "step" in tail else ""
+        shorter = content[: max(len(content) // 2, SHORTEST_RESULT)] + SHORTENED + steps
+        if len(shorter) >= len(content):
+            return
+        replace(position, shorter)
 
 
 def run(
@@ -96,12 +127,11 @@ def run(
     outcome = Outcome()
     newest = len(history)  # the results from here on are never trimmed
     refused_submit = False
+    scale = 1.0  # real tokens for each estimated token, learned from the replies
 
     for number in range(1, max_steps + 1):
-        if llm.provider.can_trim_history:
-            trim(system, history, newest)
         try:
-            reply = llm.complete(system, history, tools.TOOLS)
+            reply, scale = _ask(llm, system, history, newest, scale)
         except CallFailed as error:
             outcome.status, outcome.error = "provider_error", str(error)
             return outcome
@@ -144,6 +174,30 @@ def run(
         results[-1].content += f"\n{left}"
         history.extend(llm.provider.tool_result_messages(results))
     return outcome
+
+
+def _ask(
+    llm: LLM, system: str, history: list[dict[str, Any]], newest: int, scale: float
+) -> tuple[Reply, float]:
+    """One model reply, making the request smaller if the provider says it is too large."""
+    can_trim = llm.provider.can_trim_history
+    tries = 0
+    while True:
+        if can_trim:
+            trim(system, history, newest, scale)
+        estimate = request_estimate(system, history)
+        try:
+            reply = llm.complete(system, history, tools.TOOLS)
+        except RequestTooLarge:
+            if not can_trim or tries >= SHRINK_TRIES:
+                raise
+            tries += 1
+            # Aim below this request's size, even if the estimate said it already fitted.
+            scale = max(scale, TRIM_TOKENS / max(estimate, 1)) * SHRINK_STEP
+            continue
+        if reply.input_tokens:
+            scale = max(reply.input_tokens / max(estimate, 1), 1.0)
+        return reply, scale
 
 
 def _use_tool(repo: str, sha: str, call: ToolCall, outcome: Outcome) -> tuple[str, bool]:

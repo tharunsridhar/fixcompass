@@ -22,6 +22,10 @@ class FatalError(Exception):
     """Trying again cannot help: wrong key, wrong model or a request that is too large."""
 
 
+class RequestTooLarge(FatalError):
+    """The request holds more tokens than the provider accepts. A smaller one may work."""
+
+
 class CallFailed(Exception):
     """The request kept failing. The case is saved as provider_error and rerun later."""
 
@@ -104,7 +108,8 @@ class LLM:
                         raise CallFailed(str(error)) from None
                     wait = 2.0 ** (failures - 1)
                 else:
-                    raise FatalError(f"The model request was refused ({error.status}): {error}") from None
+                    kind = RequestTooLarge if error.status == 413 else FatalError
+                    raise kind(f"The model request was refused ({error.status}): {error}") from None
                 self.report(f"{error}; trying again in {wait:.0f} seconds")
                 self.sleep(wait)
                 continue
