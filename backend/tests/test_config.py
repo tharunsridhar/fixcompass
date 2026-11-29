@@ -5,17 +5,6 @@ import config
 import pytest
 
 
-@pytest.fixture(autouse=True)
-def fresh_config():
-    """Loading the settings changes the environment, so put it back after each test."""
-    before = dict(os.environ)
-    config.load.cache_clear()
-    yield
-    config.load.cache_clear()
-    os.environ.clear()
-    os.environ.update(before)
-
-
 def write_settings(text):
     Path(os.environ["FIXCOMPASS_ENV_FILE"]).write_text(text, encoding="utf-8")
 

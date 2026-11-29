@@ -1,0 +1,25 @@
+query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 25, after: $after) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on PullRequest {
+        number createdAt mergedAt title
+        repository { nameWithOwner }
+        mergeCommit {
+          oid
+          parents(first: 1) {
+            nodes {
+              oid
+              associatedPullRequests(first: 5) { nodes { number repository { nameWithOwner } } }
+            }
+          }
+        }
+        files(first: 100) { pageInfo { hasNextPage } nodes { path changeType } }
+        closingIssuesReferences(first: 3) {
+          nodes { number title body createdAt lastEditedAt repository { nameWithOwner } }
+        }
+      }
+    }
+  }
+}

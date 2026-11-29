@@ -6,7 +6,7 @@ A command line tool that will read a GitHub issue and name the files most likely
 - In development
 - Settings are read from the terminal or a `.env` file
 - Shared data shapes can be saved as JSON and read back
-- No command works yet
+- `fetch` downloads merged pull requests that close an issue
 
 ## Planned
 - Name up to 5 files for one issue
@@ -22,4 +22,13 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 pytest
+```
+
+## Fetch data
+- Needs `GITHUB_TOKEN` in `.env`: a read-only token for public repositories
+- Use a date range that has already ended
+
+```powershell
+$env:PYTHONPATH = "backend"
+python -m cli fetch --repo amd/gaia --from 2026-05-01 --to 2026-05-31
 ```

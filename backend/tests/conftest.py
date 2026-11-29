@@ -1,7 +1,9 @@
+import os
 import socket
 import subprocess
 from types import SimpleNamespace
 
+import config
 import pytest
 
 SETTINGS = (
@@ -38,6 +40,17 @@ def isolated(request, monkeypatch, tmp_path):
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket.socket, "connect_ex", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
+
+
+@pytest.fixture(autouse=True)
+def fresh_config(isolated):
+    """Loading the settings changes the environment, so put it back after each test."""
+    before = dict(os.environ)
+    config.load.cache_clear()
+    yield
+    config.load.cache_clear()
+    os.environ.clear()
+    os.environ.update(before)
 
 
 def git(repo, *args):
