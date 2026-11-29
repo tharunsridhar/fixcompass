@@ -122,6 +122,7 @@ python -m cli eval --method agent --split validate --rules 1 --run-id ruled
 - `split` takes the oldest 300 cases: 150 to learn, 75 to validate, 75 to test
 - Agent runs show the expected usage and ask before starting. `--yes` skips the question
 - A run stopped by a limit or Ctrl+C continues with the same `--run-id`
+- With `--wait`, `eval` and `learn` pause at a usage limit and continue by themselves. Your computer must stay on
 - `--rules all` applies every proposed rule. `rollback --to 1` restores an older rule set
 - `python -m cli usage` shows what you have used today
 

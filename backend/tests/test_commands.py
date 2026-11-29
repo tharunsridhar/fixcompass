@@ -8,6 +8,7 @@ import pytest
 import setup_wizard
 from agent import prompts
 from agent.providers import registry
+from agent.providers.base import ProviderError
 from agent.providers.fake import FakeProvider, calls
 from conftest import git
 from importer import github
@@ -288,3 +289,22 @@ def test_setup_with_input_that_ends_early_stops_cleanly(monkeypatch, capsys):
     monkeypatch.setitem(setup_wizard.run_setup.__kwdefaults__, "ask", ended)
     assert cli.main(["setup"]) == 1
     assert "no more input" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("asked, slept", [(30, 900), (7_000, 7_000)])
+def test_wait_sleeps_through_a_limit_and_finishes(project, model, monkeypatch, capsys, asked, slept):
+    sleeps: list[float] = []
+    monkeypatch.setattr(cli.time, "sleep", sleeps.append)
+    limit = ProviderError("limit on tokens per day (TPD)", 429, asked)
+    model.replies = [submit(number=1), limit, submit(number=2), submit(number=3)]
+    assert evaluate("--run-id", "wait", "--wait") == 0
+    assert sleeps == [slept]
+    assert [saved("wait", number)["status"] for number in (1, 2, 3)] == ["submitted"] * 3
+    assert "then continuing" in capsys.readouterr().err
+    assert len(model.requests) == 4
+
+
+def test_without_wait_a_limit_still_stops(project, model, monkeypatch):
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: pytest.fail("slept"))
+    model.replies = [ProviderError("limit on tokens per day (TPD)", 429, 30)]
+    assert evaluate("--run-id", "stop-now") == cli.LIMIT_EXIT

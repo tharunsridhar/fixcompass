@@ -25,6 +25,10 @@ SET_LIMITS = {
 class LimitReached(Exception):
     """A usage limit stops the run for now. What is finished stays saved."""
 
+    def __init__(self, message: str, wait: float | None = None) -> None:
+        super().__init__(message)
+        self.wait = wait  # seconds the provider asked for, if it said
+
 
 @dataclass
 class Limit:

@@ -106,7 +106,7 @@ class LLM:
                     limited += 1
                     if wait > MAX_WAIT_SECONDS or limited > RETRIES or DAILY.search(str(error)):
                         raise LimitReached(
-                            f"The provider's limit is reached (wait {wait:.0f} seconds): {error}"
+                            f"The provider's limit is reached (wait {wait:.0f} seconds): {error}", wait
                         ) from None
                 elif error.status is None or error.status in (408, 409) or error.status >= 500:
                     failures += 1

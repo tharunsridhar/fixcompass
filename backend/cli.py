@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from learner.store import RuleStore
 from schema import Case, Rule
 
 LIMIT_EXIT = 3  # stopped by a usage limit; run the same command again later
+SHORTEST_WAIT = 900  # seconds, starting value: how long --wait pauses at least
 
 
 def say(message: str) -> None:
@@ -108,6 +110,19 @@ def predict_case(session: AgentSession, case: Case) -> dict[str, Any]:
     )
 
 
+def keep_trying(args: argparse.Namespace, work: Callable[[], Any]) -> Any:
+    """Do the work. With --wait, sleep through a usage limit and carry on where it stopped."""
+    while True:
+        try:
+            return work()
+        except usage.LimitReached as error:
+            if not args.wait:
+                raise
+            seconds = max(error.wait or 0, SHORTEST_WAIT)
+            note(f"{error}\nWaiting {seconds / 60:.0f} minutes, then continuing. Ctrl+C stops.")
+            time.sleep(seconds)
+
+
 def run_eval(args: argparse.Namespace) -> int:
     cases = runner.select_cases(read_case_file(args.cases), args.split, args.limit)
     if not cases:
@@ -137,7 +152,7 @@ def run_eval(args: argparse.Namespace) -> int:
             return predict_case(session, case)
 
     try:
-        summary = runner.run_cases(cases, predict, folder, settings, say)
+        summary = keep_trying(args, lambda: runner.run_cases(cases, predict, folder, settings, say))
     except usage.LimitReached as error:
         note(f"Stopped: {error}\nFinished cases are saved. Continue with: --run-id {run_id}")
         return LIMIT_EXIT
@@ -265,17 +280,24 @@ def run_learn(args: argparse.Namespace) -> int:
         paths = (runs.result_path(folder, case.repo, case.pr_no) for case in chosen)
         return [result for path in paths if (result := runs.read_result(path))]
 
-    decisions = learn.learn(
-        cases,
-        store,
-        run_cases,
-        lambda case, result: reflect.propose(base.llm, case, result),
-        base.selection.model,
-        limit=args.limit,
-        report=say,
-    )
-    accepted = sum(decision.accepted for decision in decisions)
-    say(f"{len(decisions)} rules decided, {accepted} accepted. Latest rule set: {store.latest()}")
+    before = len(store.rules())
+
+    def decide() -> None:
+        learn.learn(
+            cases,
+            store,
+            run_cases,
+            lambda case, result: reflect.propose(base.llm, case, result),
+            base.selection.model,
+            # Rules decided before a wait count towards the limit.
+            limit=args.limit - (len(store.rules()) - before),
+            report=say,
+        )
+
+    keep_trying(args, decide)
+    decided = store.rules()[before:]
+    accepted = sum(rule.status == "active" for rule in decided)
+    say(f"{len(decided)} rules decided, {accepted} accepted. Latest rule set: {store.latest()}")
     return 0
 
 
@@ -399,6 +421,7 @@ def build_parser() -> argparse.ArgumentParser:
     _run_options(evaluating)
     _model_options(evaluating)
     evaluating.add_argument("--yes", action="store_true", help="do not ask before running")
+    evaluating.add_argument("--wait", action="store_true", help="wait through usage limits and continue")
 
     comparing = command("compare", run_compare, "compare the scores of two saved runs")
     comparing.add_argument("run_a", metavar="RUN_A")
@@ -414,6 +437,7 @@ def build_parser() -> argparse.ArgumentParser:
     learning.add_argument("--run-label", default="", help="separates repeats")
     _model_options(learning)
     learning.add_argument("--yes", action="store_true", help="do not ask before running")
+    learning.add_argument("--wait", action="store_true", help="wait through usage limits and continue")
 
     rolling = command("rollback", run_rollback, "make a new rule set version from an older one")
     rolling.add_argument("--to", required=True, type=int, help="the version to copy")
