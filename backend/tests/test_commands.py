@@ -5,6 +5,7 @@ import json
 import cli
 import config
 import pytest
+import setup_wizard
 from agent import prompts
 from agent.providers import registry
 from agent.providers.fake import FakeProvider, calls
@@ -278,3 +279,12 @@ def test_pull_request_and_issue_queries():
     assert github.issue("o/n", 1, "t", post=post("issue")) == {"number": 1}
     with pytest.raises(github.GitHubError, match="no issue number 5"):
         github.issue("o/n", 5, "t", post=post("other"))
+
+
+def test_setup_with_input_that_ends_early_stops_cleanly(monkeypatch, capsys):
+    def ended(question=""):
+        raise EOFError
+
+    monkeypatch.setitem(setup_wizard.run_setup.__kwdefaults__, "ask", ended)
+    assert cli.main(["setup"]) == 1
+    assert "no more input" in capsys.readouterr().err

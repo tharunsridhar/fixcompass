@@ -430,6 +430,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (config.ConfigError, github.GitHubError, ProviderError, FatalError, ValueError, OSError) as error:
         note(f"Error: {error}")
         return 1
+    except EOFError:
+        note("Stopped: there is no more input. Settings are saved only when setup finishes.")
+        return 1
     except KeyboardInterrupt:
         note("Stopped. Run the command again to continue.")
         return 130
