@@ -4,9 +4,10 @@ from collections.abc import Sequence
 
 from schema import Rule
 
-PROMPT_VERSION = 3  # change it whenever any text here changes
+PROMPT_VERSION = 4  # change it whenever any text here changes
 ISSUE_BODY_LIMIT = 8_000  # characters, starting value
 REMINDER = "Call a tool. When you know the files, call submit."
+LAST_REMINDER = "Call submit now with the files you think are most likely. No other tool is available."
 
 
 def issue_text(title: str, body: str) -> tuple[str, bool]:

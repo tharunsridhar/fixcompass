@@ -417,3 +417,22 @@ def test_a_refused_call_on_the_next_to_last_step_leaves_a_try(tiny_repo, tmp_pat
 )
 def test_the_steps_left_notes(left, text):
     assert prompts.steps_left(left) == text
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Parsing failed. The model generated output that could not be parsed.",
+        "code: output_parse_failed",
+    ],
+)
+def test_an_unreadable_reply_from_the_service_uses_a_step(tiny_repo, tmp_path, message):
+    outcome, _ = run(tiny_repo, tmp_path, [ProviderError(message, 400), submit()])
+    assert outcome.status == "submitted"
+
+
+def test_near_the_end_the_reminder_asks_for_the_answer(tiny_repo, tmp_path):
+    outcome, provider = run(tiny_repo, tmp_path, [look(), says("hmm"), submit()], max_steps=3)
+    assert outcome.status == "submitted"
+    last = provider.requests[2]["history"][-1]["content"]
+    assert last == f"{prompts.LAST_REMINDER} [1 step left: call submit now]"

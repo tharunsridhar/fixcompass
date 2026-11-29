@@ -344,3 +344,25 @@ def test_json_mode_sends_tools_in_the_prompt_and_results_as_user_messages():
     assert inner.requests[0]["tools"] == []
     assert "read_file" in inner.requests[0]["system"]
     assert adapter.tool_result_messages([ToolResult("json-1", "text")])[0]["role"] == "user"
+
+
+SUBMIT_TOOL = Tool("submit", "Answer.", {"type": "object"})
+
+
+def test_the_answer_is_required_when_it_is_the_only_tool():
+    server = Server(openai_body(("submit", "{}")))
+    openai_adapter(server).complete("sys", HISTORY, [SUBMIT_TOOL])
+    assert server.sent()["tool_choice"] == {"type": "function", "function": {"name": "submit"}}
+
+
+@pytest.mark.parametrize("tools", [[TOOL], [TOOL, SUBMIT_TOOL], []])
+def test_no_tool_is_required_otherwise(tools):
+    server = Server(openai_body(content="hi", finish="stop"))
+    openai_adapter(server).complete("sys", HISTORY, tools)
+    assert "tool_choice" not in server.sent()
+
+
+def test_claude_is_never_told_which_tool_to_call():
+    server = Server(claude_body(use(1, "a")))
+    claude_adapter(server).complete("sys", HISTORY, [SUBMIT_TOOL])
+    assert "tool_choice" not in server.sent()

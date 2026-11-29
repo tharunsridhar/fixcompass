@@ -81,6 +81,10 @@ class OpenAICompatible:
         }
         if tools:
             args["tools"] = [tool_definition(tool) for tool in tools]
+        # When the agent has only its answer left to give, the model is told to give it. Without
+        # this, some models call a tool that was not offered and the whole reply is refused.
+        if [tool.name for tool in tools] == ["submit"]:
+            args["tool_choice"] = {"type": "function", "function": {"name": "submit"}}
         if self.temperature is not None:
             args["temperature"] = self.temperature
 

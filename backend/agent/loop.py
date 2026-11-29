@@ -173,7 +173,7 @@ def run(
             return outcome
         except BadToolCall as error:
             outcome.error = str(error)
-            history.append({"role": "user", "content": f"{prompts.REMINDER} {left}"})
+            history.append({"role": "user", "content": f"{_reminder(number, max_steps)} {left}"})
             on_step(number, "bad tool call", outcome)
             continue
         outcome.error = None
@@ -185,7 +185,7 @@ def run(
             history.append(reply.assistant_message)
         newest = len(history)
         if not reply.tool_calls:
-            history.append({"role": "user", "content": f"{prompts.REMINDER} {left}"})
+            history.append({"role": "user", "content": f"{_reminder(number, max_steps)} {left}"})
             on_step(number, "no tool call", outcome)
             continue
 
@@ -222,6 +222,11 @@ def run(
             notes[len(history)] = "; ".join(remembered)
         history.extend(messages)
     return outcome
+
+
+def _reminder(number: int, max_steps: int) -> str:
+    """What to say after a reply that did nothing, depending on how close the end is."""
+    return prompts.LAST_REMINDER if max_steps - number <= 2 else prompts.REMINDER
 
 
 def _ask(

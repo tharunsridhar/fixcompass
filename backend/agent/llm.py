@@ -17,7 +17,10 @@ MAX_WAIT_SECONDS = 300  # starting value. A longer wait means a daily limit, so 
 RETRIES = 3
 DAILY = re.compile(r"per day|\bTPD\b|\bRPD\b", re.IGNORECASE)
 # Some services refuse the whole reply when the model writes a tool call they cannot accept.
-BAD_TOOL_CALL = re.compile(r"tool_use_failed|tool call validation|failed to call a function", re.IGNORECASE)
+BAD_TOOL_CALL = re.compile(
+    r"tool_use_failed|tool call validation|failed to call a function|output_parse_failed|could not be parsed",
+    re.IGNORECASE,
+)
 
 
 class FatalError(Exception):
