@@ -4,7 +4,8 @@ A command line tool that will read a GitHub issue and name the files most likely
 
 ## Status
 - In development
-- Project setup and test files are in place
+- Settings are read from the terminal or a `.env` file
+- Shared data shapes can be saved as JSON and read back
 - No command works yet
 
 ## Planned
