@@ -480,7 +480,7 @@ def test_every_wrong_path_is_named_at_once(tiny_repo, tmp_path):
     [
         ("search_code", {"query": "x"}, "a/b.py:1:x\nlikely file: c.py", ["a/b.py", "c.py"]),
         ("read_file", {"path": "./a.py"}, "a.py, lines 1 to 1 of 1", ["a.py"]),
-        ("list_dir", {"path": "src"}, "app/\nstore.py\n[3 more entries not shown]", ["src/store.py"]),
+        ("list_dir", {"path": "src"}, "src/app/\nsrc/store.py\n[3 more entries not shown]", ["src/store.py"]),
         ("list_dir", {}, "README.md\nsrc/", ["README.md"]),
     ],
 )
