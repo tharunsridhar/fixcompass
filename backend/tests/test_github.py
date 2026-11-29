@@ -213,3 +213,11 @@ def test_fetch_command_without_a_token_says_how_to_set_one(capsys, monkeypatch, 
     code = cli.main(["fetch", "--repo", "owner/name", "--from", "2026-05-01", "--to", "2026-05-31"])
     assert code == 1
     assert "GITHUB_TOKEN" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("body", [{"message": "Bad credentials TOKEN-MARKER"}, {"data": None}, {}])
+def test_a_reply_without_data_is_a_failure(tmp_path, body):
+    with pytest.raises(github.GitHubError, match="no data") as caught:
+        run(tmp_path, FakePost(body))
+    assert "TOKEN-MARKER" not in str(caught.value)
+    assert saved(tmp_path) == []

@@ -51,6 +51,5 @@ def run_cases(
     finally:
         # Written even when a limit or Ctrl+C stops the run, for the cases finished so far.
         if results:
-            summary = runs.summarize(settings["method"], results)
-            runs.write_json(folder / runs.SUMMARY_NAME, summary)
-    return summary
+            runs.write_json(folder / runs.SUMMARY_NAME, runs.summarize(settings["method"], results))
+    return runs.summarize(settings["method"], results)

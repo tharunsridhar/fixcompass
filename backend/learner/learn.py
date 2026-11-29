@@ -49,7 +49,10 @@ def learn(
         current = store.load(version)
         result = run_cases([case], current, version, run_name(f"learn-v{version}", model))[0]
         score = runs.scores([result]).get(key)
-        if score is None or score == 1.0:
+        if score is None:
+            report(f"{key}: the run failed, so there is nothing to learn from yet")
+            continue
+        if score == 1.0:
             report(f"{key}: no miss to learn from")
             continue
         proposed = propose(case, result)

@@ -151,3 +151,17 @@ def test_an_unreadable_rule_is_not_saved(tmp_path):
 def test_learning_needs_a_split(tmp_path):
     with pytest.raises(ValueError, match="Run split first"):
         run_learning(tmp_path, [case(1, "")], with_rule=1.0)
+
+
+def test_a_failed_run_is_not_learned_from(tmp_path):
+    said: list[str] = []
+
+    def run_cases(chosen, rules, version, run_id):
+        return [
+            runs.new_result(repo=item.repo, pr_number=item.pr_no, status="provider_error") for item in chosen
+        ]
+
+    decisions = learn.learn(
+        study(), store(tmp_path), run_cases, lambda item, result: None, "m", limit=1, report=said.append
+    )
+    assert decisions == [] and "run failed" in said[0]

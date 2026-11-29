@@ -112,3 +112,9 @@ def test_a_run_id_cannot_leave_the_runs_folder(run_id):
 def test_eval_without_cases_says_what_to_do(capsys):
     assert cli.main(["eval", "--method", "bm25"]) == 1
     assert "Run filter first" in capsys.readouterr().err
+
+
+def test_running_no_cases_gives_an_empty_summary(tmp_path):
+    settings = {"method": "agent"}
+    summary = runner.run_cases([], lambda item: {}, tmp_path / "none", settings, print)
+    assert (summary["cases"], summary["recall_at_5"]) == (0, None)

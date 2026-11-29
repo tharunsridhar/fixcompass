@@ -123,6 +123,10 @@ def graphql(
             elif response.status_code != 200 or not isinstance(body, dict):
                 message = body.get("message", "") if isinstance(body, dict) else "unreadable reply"
                 raise GitHubError(f"GitHub replied {response.status_code}: {message}".replace(token, "***"))
+            elif not body.get("errors") and not isinstance(body.get("data"), dict):
+                raise GitHubError(
+                    f"GitHub sent no data: {body.get('message', 'unreadable reply')}".replace(token, "***")
+                )
             elif body.get("errors"):
                 messages = "; ".join(str(error.get("message", error)) for error in body["errors"])
                 raise GitHubError(f"GitHub query failed: {messages}".replace(token, "***"))
