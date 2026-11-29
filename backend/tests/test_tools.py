@@ -190,3 +190,23 @@ def test_tl_09_run_tool_returns_text(tiny_repo):
         ("file_history", {"path": "src/store.py"}),
     ):
         assert isinstance(run(tiny_repo, name, **arguments), str)
+
+
+@pytest.mark.parametrize("names", [("start", "end"), ("line_start", "line_end"), ("start_line", "end_line")])
+def test_other_names_for_line_numbers_are_understood(tiny_repo, names):
+    sha = repo_with(tiny_repo, "many.txt", b"".join(b"%d\n" % number for number in range(1, 201)))
+    arguments = {"path": "many.txt", names[0]: 120, names[1]: 122}
+    assert run(tiny_repo, "read_file", sha, **arguments).startswith("many.txt, lines 120 to 122 of 200")
+
+
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("search_code", {"query": "history", "path": "src/store.py"}),
+        ("read_file", {"path": "src/store.py", "offset": 3}),
+        ("list_dir", {"path": "src", "depth": 2}),
+    ],
+)
+def test_an_unknown_argument_is_reported_not_ignored(tiny_repo, name, arguments):
+    with pytest.raises(tools.ToolError, match="does not take"):
+        run(tiny_repo, name, **arguments)

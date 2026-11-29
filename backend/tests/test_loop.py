@@ -323,8 +323,8 @@ def test_only_submit_is_offered_on_the_last_step(tiny_repo, tmp_path):
     replies = [look(prefix="1"), look(prefix="2"), submit()]
     outcome, provider = run(tiny_repo, tmp_path, replies, max_steps=3)
     assert outcome.status == "submitted"
-    assert len(offered(provider)[0]) == 5 and len(offered(provider)[1]) == 5
-    assert offered(provider)[2] == ["submit"]
+    assert len(offered(provider)[0]) == 5
+    assert offered(provider)[1:] == [["submit"], ["submit"]]
 
 
 def test_history_that_cannot_be_edited_keeps_every_tool(tiny_repo, tmp_path):
@@ -398,3 +398,22 @@ def test_json_mode_results_keep_their_start_and_note():
     ]
     loop.trim("system", history, 2, notes={1: "read a.py"})
     assert history[1]["content"] == f"{start}\n{loop.REMOVED} read a.py"
+
+
+def test_a_refused_call_on_the_next_to_last_step_leaves_a_try(tiny_repo, tmp_path):
+    outcome, provider = run(tiny_repo, tmp_path, [REFUSED_CALL, submit()], max_steps=2)
+    assert outcome.status == "submitted"
+    assert "call submit now" in provider.requests[1]["history"][-1]["content"]
+
+
+@pytest.mark.parametrize(
+    "left, text",
+    [
+        (3, "[3 steps left]"),
+        (2, "[2 steps left: call submit now]"),
+        (1, "[1 step left: call submit now]"),
+        (0, "[no steps left]"),
+    ],
+)
+def test_the_steps_left_notes(left, text):
+    assert prompts.steps_left(left) == text

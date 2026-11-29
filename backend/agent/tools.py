@@ -197,8 +197,26 @@ def _line_number(value: Any, default: int) -> Any:
     return value
 
 
+# Other names models use for the same arguments.
+ALIASES = {"line_start": "start", "start_line": "start", "line_end": "end", "end_line": "end"}
+
+
+def _arguments(name: str, given: dict[str, Any]) -> dict[str, Any]:
+    """The arguments under their proper names. An unknown one is an error, never ignored."""
+    schema = next((tool.parameters for tool in TOOLS if tool.name == name), None)
+    if schema is None or name == "submit":
+        raise ToolError(f"There is no tool called {name!r}.")
+    known = schema["properties"]
+    named = {key if key in known else ALIASES.get(key, key): value for key, value in given.items()}
+    unknown = sorted(set(named) - set(known))
+    if unknown:
+        raise ToolError(f"{name} does not take {', '.join(unknown)}. It takes: {', '.join(known)}.")
+    return named
+
+
 def run_tool(repo: str, sha: str, name: str, arguments: dict[str, Any]) -> str:
     """Run one of the looking tools and return the text for the model, cut to length."""
+    arguments = _arguments(name, arguments)
 
     def need(key: str) -> Any:
         if key not in arguments:

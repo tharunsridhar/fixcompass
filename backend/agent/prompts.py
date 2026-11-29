@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from schema import Rule
 
-PROMPT_VERSION = 2  # change it whenever any text here changes
+PROMPT_VERSION = 3  # change it whenever any text here changes
 ISSUE_BODY_LIMIT = 8_000  # characters, starting value
 REMINDER = "Call a tool. When you know the files, call submit."
 
@@ -37,6 +37,6 @@ def system_prompt(max_steps: int, rules: Sequence[Rule] = ()) -> str:
 def steps_left(count: int) -> str:
     if count <= 0:
         return "[no steps left]"
-    if count == 1:
-        return "[1 step left: call submit now]"
+    if count <= 2:
+        return f"[{count} step{'s' if count > 1 else ''} left: call submit now]"
     return f"[{count} steps left]"

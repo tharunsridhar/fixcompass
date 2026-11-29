@@ -161,9 +161,9 @@ def run(
     notes: dict[int, str] = {}  # position in the history -> what that result showed
 
     for number in range(1, max_steps + 1):
-        # On the last step only submit is offered. A provider whose history cannot be edited
-        # keeps the same tools throughout.
-        last = number == max_steps and llm.provider.can_trim_history
+        # On the last two steps only submit is offered, so one refused reply still leaves a try.
+        # A provider whose history cannot be edited keeps the same tools throughout.
+        last = number >= max_steps - 1 and llm.provider.can_trim_history
         offered = SUBMIT_ONLY if last else tools.TOOLS
         left = prompts.steps_left(max_steps - number)
         try:
