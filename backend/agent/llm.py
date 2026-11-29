@@ -76,16 +76,19 @@ class LLM:
 
     def _cached(self, path: Path) -> Reply | None:
         try:
-            reply = Reply.from_dict(json.loads(path.read_text(encoding="utf-8")))
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if "refused_tool_call" in data:
+                raise BadToolCall(data["refused_tool_call"])
+            reply = Reply.from_dict(data)
         except (OSError, ValueError, KeyError, TypeError):
             return None
         reply.cached = True
         return reply
 
-    def _save(self, path: Path, reply: Reply) -> None:
+    def _save(self, path: Path, data: dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         unfinished = path.with_name(path.name + ".tmp")
-        unfinished.write_text(json.dumps(reply.to_dict(), ensure_ascii=False), encoding="utf-8")
+        unfinished.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         unfinished.replace(path)
 
     def complete(self, system: str, history: list[dict[str, Any]], tools: Sequence[Tool]) -> Reply:
@@ -117,6 +120,7 @@ class LLM:
                         raise CallFailed(str(error)) from None
                     wait = 2.0 ** (failures - 1)
                 elif error.status == 400 and BAD_TOOL_CALL.search(str(error)):
+                    self._save(path, {"refused_tool_call": str(error)})
                     raise BadToolCall(str(error)) from None
                 else:
                     kind = RequestTooLarge if error.status == 413 else FatalError
@@ -127,5 +131,5 @@ class LLM:
             if self.tracker:
                 self.tracker.record(reply.input_tokens, reply.output_tokens)
                 self.tracker.update(reply.headers)
-            self._save(path, reply)
+            self._save(path, reply.to_dict())
             return reply

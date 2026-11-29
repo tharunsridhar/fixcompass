@@ -453,3 +453,36 @@ def test_the_last_steps_start_again_with_a_summary(tiny_repo, tmp_path):
 def test_a_provider_whose_history_cannot_be_edited_does_not_start_again(tiny_repo, tmp_path):
     _, provider = run(tiny_repo, tmp_path, [look(), submit()], max_steps=3, trim=False)
     assert len(provider.requests[1]["history"]) == 3
+
+
+def test_the_last_steps_have_their_own_instructions_and_file_list(tiny_repo, tmp_path):
+    replies = [
+        calls(("list_dir", {"path": "src"}), prefix="1"),
+        calls(("read_file", {"path": "src/view.py"}), prefix="2"),
+        submit(),
+    ]
+    _, provider = run(tiny_repo, tmp_path, replies, max_steps=4)
+    first, final = provider.requests[0], provider.requests[2]
+    assert "search_code" in first["system"] and "search_code" not in final["system"]
+    listed = final["history"][0]["content"].split("those you read first:\n")[1].split("\n\n")[0]
+    assert listed.split("\n") == ["src/view.py", "src/store.py"]
+
+
+def test_every_wrong_path_is_named_at_once(tiny_repo, tmp_path):
+    bad = {"files": [{"path": "a.py", "reason": "r"}, {"path": "b.py", "reason": "r"}]}
+    _, provider = run(tiny_repo, tmp_path, [submit(bad), submit(prefix="again")])
+    sent = provider.requests[1]["history"][-1]["content"]
+    assert "'a.py', 'b.py'" in sent
+
+
+@pytest.mark.parametrize(
+    "name, arguments, result, files",
+    [
+        ("search_code", {"query": "x"}, "a/b.py:1:x\nlikely file: c.py", ["a/b.py", "c.py"]),
+        ("read_file", {"path": "./a.py"}, "a.py, lines 1 to 1 of 1", ["a.py"]),
+        ("list_dir", {"path": "src"}, "app/\nstore.py\n[3 more entries not shown]", ["src/store.py"]),
+        ("list_dir", {}, "README.md\nsrc/", ["README.md"]),
+    ],
+)
+def test_the_files_a_result_showed(name, arguments, result, files):
+    assert loop.files_in(name, arguments, result) == files

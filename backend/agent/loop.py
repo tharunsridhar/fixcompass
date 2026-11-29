@@ -15,6 +15,8 @@ from agent.providers.base import REFUSED, Reply, Tool, ToolCall, ToolResult
 MAX_STEPS = 12
 TRIM_TOKENS = 6_000  # starting value
 NOTE_CHARS = 160  # starting value: what is remembered of a removed result
+SEEN_FILES = 60  # starting value: most paths listed for the last steps
+FOUND_PATH = re.compile(r"^(?:likely file: (.+)|([^\n:\[]+):\d+:.*)$", re.MULTILINE)
 SUBMIT_ONLY = tuple(tool for tool in tools.TOOLS if tool.name == "submit")
 REMOVED = "[removed to save tokens]"
 SHORTENED = "\n[cut to save tokens]"
@@ -49,6 +51,7 @@ def check_files(repo: str, sha: str, files: Any) -> list[dict[str, Any]]:
     if not isinstance(files, list) or not 1 <= len(files) <= 5:
         raise tools.ToolError("submit needs a list of 1 to 5 files.")
     ranked: list[dict[str, Any]] = []
+    missing: list[str] = []
     for item in files:
         if not isinstance(item, dict) or not isinstance(item.get("path"), str):
             raise tools.ToolError("Each file needs a path and a reason.")
@@ -57,10 +60,13 @@ def check_files(repo: str, sha: str, files: Any) -> list[dict[str, Any]]:
             raise tools.ToolError(f"Give a reason for {item['path']!r}.")
         path = tools.check_path(item["path"])
         if not path or tools.object_kind(repo, sha, path) != "blob":
-            raise tools.ToolError(f"There is no file {item['path']!r} in the repository.")
+            missing.append(item["path"])
+            continue
         if any(entry["path"] == path for entry in ranked):
             raise tools.ToolError(f"{path!r} is listed twice.")
         ranked.append({"rank": len(ranked) + 1, "path": path, "reason": reason.strip()})
+    if missing:
+        raise tools.ToolError(f"There is no file {', '.join(map(repr, missing))} in the repository.")
     return ranked
 
 
@@ -82,9 +88,7 @@ def note_for(name: str, result: str, ok: bool) -> str:
     if not ok:
         text = f"{name} failed: {result}"
     elif name == "search_code":
-        paths = re.findall(r"^(?:likely file: (.+)|([^\n:\[]+):\d+:.*)$", result, re.MULTILINE)
-        found = dict.fromkeys(ranked or matched for ranked, matched in paths)
-        text = f"search found: {', '.join(found) or 'nothing'}"
+        text = f"search found: {', '.join(found_paths(result)) or 'nothing'}"
     elif name == "read_file":
         header = result.split("\n", 1)[0]
         defined = re.findall(
@@ -94,6 +98,28 @@ def note_for(name: str, result: str, ok: bool) -> str:
     else:
         text = f"{name} showed: {result}"
     return " ".join(text.split())[:NOTE_CHARS]
+
+
+def found_paths(result: str) -> list[str]:
+    """The files a search result names, once each, in order."""
+    return list(dict.fromkeys(ranked or matched for ranked, matched in FOUND_PATH.findall(result)))
+
+
+def files_in(name: str, arguments: dict[str, Any], result: str) -> list[str]:
+    """The files one successful tool result showed to the model."""
+    path = str(arguments.get("path") or "")
+    if name == "search_code":
+        return found_paths(result)
+    if name in ("read_file", "file_history"):
+        return [tools.check_path(path)]
+    if name == "list_dir":  # entries are full paths; folders end in "/", notes in "]"
+        return [line for line in result.split("\n") if line and not line.endswith(("/", "]"))]
+    return []
+
+
+def seen_files(seen: Mapping[str, int]) -> list[str]:
+    """Files that were read come first, then searched, then only listed."""
+    return sorted(seen, key=lambda path: seen[path])[:SEEN_FILES]
 
 
 def trim(
@@ -159,6 +185,7 @@ def run(
     refused_submit = False
     scale = 1.0  # real tokens for each estimated token, learned from the replies
     notes: dict[int, str] = {}  # position in the history -> what that result showed
+    seen: dict[str, int] = {}  # file -> 0 if read, 1 if found by a search, 2 if only listed
 
     for number in range(1, max_steps + 1):
         # On the last two steps only submit is offered, so one refused reply still leaves a try.
@@ -167,7 +194,9 @@ def run(
         if last and number == max_steps - 1:
             # Some models go on calling the tools they used before. Starting again with a summary
             # leaves them nothing to copy.
-            history = [{"role": "user", "content": prompts.final_request(issue, list(notes.values()))}]
+            system = prompts.final_system(rules)
+            request = prompts.final_request(issue, list(notes.values()), seen_files(seen))
+            history = [{"role": "user", "content": request}]
             newest, notes = len(history), {}
         offered = SUBMIT_ONLY if last else tools.TOOLS
         left = prompts.steps_left(max_steps - number)
@@ -219,6 +248,10 @@ def run(
                 result += " Correct it and submit once more."
             results.append(ToolResult(call.id, result, is_error=not ok))
             remembered.append(note_for(call.name, result, ok))
+            if ok and call.name != "submit":
+                rank = {"read_file": 0, "file_history": 0, "search_code": 1}.get(call.name, 2)
+                for found in files_in(call.name, call.arguments, result):
+                    seen[found] = min(rank, seen.get(found, rank))
         results[-1].content += f"\n{left}"
         messages = llm.provider.tool_result_messages(results)
         if len(messages) == len(results):

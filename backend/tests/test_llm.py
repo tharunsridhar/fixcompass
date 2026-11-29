@@ -1,6 +1,6 @@
 import config
 import pytest
-from agent.llm import LLM, CallFailed, FatalError
+from agent.llm import LLM, BadToolCall, CallFailed, FatalError
 from agent.providers.base import ProviderError, Tool
 from agent.providers.fake import FakeProvider, says
 from usage import LimitReached, Tracker, read_log
@@ -117,3 +117,11 @@ def test_use_04_cached_replies_are_not_counted(tmp_path):
     ask(client)
     assert tracker.today() == (1, 7)
     assert [row["status"] for row in read_log(tmp_path / "usage.jsonl")] == ["ok"]
+
+
+def test_a_refused_tool_call_is_repeated_from_the_cache(tmp_path):
+    provider = FakeProvider([ProviderError("code: tool_use_failed", 400)])
+    for _ in range(2):
+        with pytest.raises(BadToolCall, match="tool_use_failed"):
+            ask(llm(tmp_path, provider))
+    assert len(provider.requests) == 1
