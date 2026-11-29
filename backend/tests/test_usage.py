@@ -161,3 +161,11 @@ def test_the_usage_table(monkeypatch, tmp_path):
     assert "58,000" in shown and "9 requests" in shown and "cost" not in shown
     priced = settings(monkeypatch, LLM_PRICE_INPUT_PER_MTOK="1", LLM_PRICE_OUTPUT_PER_MTOK="10")
     assert "Estimated cost today from your prices: 0.0890" in table(tmp_path / "usage.jsonl", priced, Clock())
+
+
+def test_calls_counted_by_another_tracker_are_included(monkeypatch, tmp_path):
+    ready = settings(monkeypatch, LLM_REQUESTS_PER_DAY="1")
+    first, second = tracker(tmp_path, ready), tracker(tmp_path, ready)
+    second.record(1, 1)
+    with pytest.raises(LimitReached):
+        first.before_request(1)

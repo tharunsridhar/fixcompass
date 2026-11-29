@@ -105,9 +105,12 @@ class Tracker:
             value = settings.get(name).value.replace(",", "").replace("_", "")
             if value.isdigit():
                 self.set_limits[kind] = int(value)
-        self.rows = [
-            row for row in read_log(self.path) if (row["provider"], row["model"]) == (provider, model)
-        ]
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Read the log again, so calls counted elsewhere are included."""
+        mine = (self.provider, self.model)
+        self.rows = [row for row in read_log(self.path) if (row["provider"], row["model"]) == mine]
 
     def record(self, input_tokens: int, output_tokens: int, status: str = "ok") -> None:
         """Add one real call. Replies from the cache cost nothing and are not recorded."""
@@ -153,6 +156,7 @@ class Tracker:
 
     def before_request(self, tokens: int) -> None:
         """Wait before passing the minute limit. Stop when a daily limit is reached."""
+        self.refresh()
         requests, used = self.today()
         daily_requests, _ = self.limit("requests", "day")
         daily_tokens, _ = self.limit("tokens", "day")
