@@ -5,8 +5,32 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 ## Status
 - In development
 - Every command is built and tested with a fake model and saved replies
-- No real model has been run yet, so there are no agent results
+- Only a few runs with a real model so far, so there is no agent score yet
 - The keyword baseline has been measured, see [Results](#results)
+
+## Example run
+`openai/gpt-oss-120b` on Groq, 2026-11-29, [django-guardian pull request 1030](https://github.com/django-guardian/django-guardian/pull/1030). The agent saw the issue and the code before the fix.
+
+```
+django-guardian/django-guardian  issue #1028
+groq / openai/gpt-oss-120b   steps 12/12   tokens 31,915   205s
+
+ #  file
+ 1  guardian/core.py
+ 2  guardian/utils.py
+ 3  guardian/conf/settings.py
+ 4  docs/configuration.md
+ 5  guardian/testapp/tests/test_core.py
+
+Check against the real fix (counted)
+ found   guardian/core.py
+ found   guardian/utils.py
+ recall@5  1.00
+```
+
+- This is one case, picked for the demo. It is not a measure of accuracy
+- It succeeded after two problems found in earlier runs were fixed
+- The reasons the tool gives for each file are left out here
 
 ## How it works
 - Collects merged pull requests that close one issue
@@ -20,7 +44,7 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 - Git
 - A GitHub token: fine-grained, public repositories, read-only, with an expiry date
 - A model: a key for Groq, Claude, OpenAI, Gemini, OpenRouter or xAI, or a local server (Ollama, LM Studio, llama.cpp, vLLM)
-- Tested with a real model or local server: none yet
+- Tried with Groq (`openai/gpt-oss-120b` and `qwen/qwen3.8-27b`). No other provider or local server yet
 
 ## Install
 Commands are for Windows PowerShell. On Linux, activate with `source .venv/bin/activate` and set `export PYTHONPATH=backend`.
@@ -111,7 +135,8 @@ Keyword ranking (BM25), which uses no model. Repository `amd/gaia`, measured on 
 
 - Recall at 5 is the share of changed files found among the 5 named
 - From 1 May to 15 November 2026, 395 pull requests passed the filters
-- There are no agent or rule results yet
+- There is no agent score over many cases, and no rule results yet
+- Three `amd/gaia` runs with `qwen/qwen3.8-27b` on an earlier version of the agent ended at the step limit with no answer
 
 ## Safety
 - The tools read one old commit only and never run code from a repository
