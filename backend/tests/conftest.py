@@ -43,8 +43,9 @@ def isolated(request, monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def fresh_config(isolated):
-    """Loading the settings changes the environment, so put it back after each test."""
+def fresh_config(isolated, monkeypatch, tmp_path):
+    """Work in a temporary folder, and put the environment back after each test."""
+    monkeypatch.chdir(tmp_path)
     before = dict(os.environ)
     config.load.cache_clear()
     yield

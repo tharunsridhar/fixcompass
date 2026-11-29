@@ -201,6 +201,18 @@ def fetch(
         number += 1
 
 
+def ensure_commit(repo_dir: Path, sha: str) -> None:
+    """Fetch one old commit if the clone does not have it."""
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+        raise GitHubError("A commit id must be 40 hexadecimal characters.")
+    has = ["git", "-C", str(repo_dir), "cat-file", "-e", f"{sha}^{{commit}}"]
+    if subprocess.run(has, capture_output=True).returncode == 0:
+        return
+    subprocess.run(["git", "-C", str(repo_dir), "fetch", "--quiet", "origin", sha], capture_output=True)
+    if subprocess.run(has, capture_output=True).returncode != 0:
+        raise GitHubError(f"Commit {sha} is not in {repo_dir} and could not be fetched.")
+
+
 def clone(
     repo: str,
     repos_dir: Path = config.REPOS_DIR,
