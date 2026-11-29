@@ -1,23 +1,39 @@
 """Command line entry point: python -m cli <command>."""
 
 import argparse
+import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 import config
 import setup_wizard
 import usage
+from agent.llm import FatalError
 from agent.providers import registry
 from agent.providers.base import ProviderError
-from eval import keyword, report, runner, runs
-from importer import filters, github
-from schema import Case
+from agent.session import AgentSession
+from eval import keyword, report, runner, runs, view
+from importer import filters, github, split
+from learner import learn, reflect
+from learner.store import RuleStore
+from schema import Case, Rule
+
+LIMIT_EXIT = 3  # stopped by a usage limit; run the same command again later
 
 
 def say(message: str) -> None:
     print(message, flush=True)
+
+
+def note(message: str) -> None:
+    """Progress that must not mix with --json output."""
+    print(message, file=sys.stderr, flush=True)
+
+
+def rule_store() -> RuleStore:
+    return RuleStore(config.RULES_FILE, config.RULE_SETS_FILE)
 
 
 def run_fetch(args: argparse.Namespace) -> int:
@@ -37,32 +53,235 @@ def run_filter(args: argparse.Namespace) -> int:
     return 0
 
 
-def repo_dir_for(case: Case) -> Path:
-    folder = github.clone(case.repo, config.REPOS_DIR, report=say)
-    github.ensure_commit(folder, case.base_sha)
+def read_case_file(name: str) -> list[Case]:
+    path = Path(name)
+    if not path.is_file():
+        raise runs.RunError(f"There is no case file at {path}. Run filter first.")
+    return filters.read_cases(path)
+
+
+def repo_dir_for(repo: str, sha: str, tell: Callable[[str], None]) -> Path:
+    folder = github.clone(repo, config.REPOS_DIR, report=tell)
+    github.ensure_commit(folder, sha)
     return folder
 
 
-def chosen_cases(args: argparse.Namespace) -> list[Case]:
-    path = Path(args.cases)
-    if not path.is_file():
-        raise runs.RunError(f"There is no case file at {path}. Run filter first.")
-    cases = runner.select_cases(filters.read_cases(path), args.split, args.limit)
-    if not cases:
-        raise runs.RunError("No cases to run. Check --split, and run split if you use it.")
-    return cases
+def confirm(args: argparse.Namespace, session: AgentSession, cases: int) -> bool:
+    """Show what the run is expected to use and ask before starting."""
+    say(session.tracker.plan(cases))
+    if args.yes:
+        return True
+    try:
+        return input("Continue? [y/N] ").strip().lower() == "y"
+    except EOFError:
+        return False
+
+
+def new_session(
+    args: argparse.Namespace,
+    run_id: str,
+    rules: Sequence[Rule],
+    version: int | str,
+    tell: Callable[[str], None] = say,
+) -> AgentSession:
+    selection = registry.select(config.load(), args.provider, args.model)
+    return AgentSession(
+        selection,
+        run_id,
+        run_label=args.run_label,
+        rules=rules,
+        rule_set_version=version,
+        report=tell,
+    )
+
+
+def predict_case(session: AgentSession, case: Case) -> dict[str, Any]:
+    return session.run(
+        mode="eval",
+        repo=case.repo,
+        repo_dir=repo_dir_for(case.repo, case.base_sha, say),
+        issue_no=case.issue_no,
+        pr_number=case.pr_no,
+        title=case.title,
+        body=case.body,
+        base_sha=case.base_sha,
+    )
 
 
 def run_eval(args: argparse.Namespace) -> int:
-    cases = chosen_cases(args)
+    cases = runner.select_cases(read_case_file(args.cases), args.split, args.limit)
+    if not cases:
+        raise runs.RunError("No cases to run. Check --split, and run split if you use it.")
     run_id = args.run_id or runs.new_run_id("eval")
     folder = runs.run_folder(config.RUNS_DIR, run_id)
 
-    def predict(case: Case) -> dict[str, Any]:
-        return keyword.predict(case, repo_dir_for(case), run_id, args.run_label)
+    predict: Callable[[Case], dict[str, Any]]
+    if args.method == "bm25":
+        if args.rules != 0:
+            raise runs.RunError("The keyword baseline uses no rules.")
+        settings = keyword.SETTINGS
 
-    summary = runner.run_cases(cases, predict, folder, keyword.SETTINGS, say)
+        def predict(case: Case) -> dict[str, Any]:
+            repo_dir = repo_dir_for(case.repo, case.base_sha, say)
+            return keyword.predict(case, repo_dir, run_id, args.run_label)
+
+    else:
+        session = new_session(args, run_id, rule_store().load(args.rules), args.rules)
+        settings = session.settings
+        waiting = runner.unfinished(cases, folder, settings)
+        if waiting and not confirm(args, session, waiting):
+            say("Nothing was run.")
+            return 1
+
+        def predict(case: Case) -> dict[str, Any]:
+            return predict_case(session, case)
+
+    try:
+        summary = runner.run_cases(cases, predict, folder, settings, say)
+    except usage.LimitReached as error:
+        note(f"Stopped: {error}\nFinished cases are saved. Continue with: --run-id {run_id}")
+        return LIMIT_EXIT
     say(f"\n{runs.summary_table(summary)}\n\nSaved in {folder}")
+    return 0
+
+
+def run_one(
+    args: argparse.Namespace,
+    session: AgentSession,
+    *,
+    answer: Sequence[str] = (),
+    reason: str | None = None,
+    **case: Any,
+) -> int:
+    """Run the agent on one issue, save the result and show it."""
+    result = session.run(**case)
+    runs.evaluate(result, answer, reason)
+    folder = runs.run_folder(config.RUNS_DIR, session.run_id)
+    number = case["pr_number"] or case["issue_no"]
+    path = runs.result_path(folder, case["repo"], number)
+    runs.write_json(path, result)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        say(f"\n{view.result_view(result)}\n\nSaved in {path}")
+    return 1 if result["status"] == "provider_error" else 0
+
+
+def run_check_pr(args: argparse.Namespace) -> int:
+    tell = note if args.json else say
+    token = config.load().github_token()
+    pr = github.pull_request(args.repo, args.number, token, report=note)
+    merged = bool(pr.get("mergedAt"))
+    reason = filters.exclusion_reason(pr) if merged else "not_merged"
+    base = filters.base_commit(pr) if merged else None
+    answer = filters.answer_files(pr)
+    tell(f"{args.repo}#{args.number}")
+    tell(f"filters: {reason or 'clean'}")
+    tell(f"base commit: {base or 'none'}")
+    tell(f"answer files: {', '.join(answer) or 'none'}")
+    if reason in ("not_merged", "not_one_issue") or (merged and base is None):
+        tell(f"The agent is skipped because this pull request cannot be judged: {reason}.")
+        return 0
+    if not answer:
+        tell("The agent is skipped because there are no answer files to find.")
+        return 0
+    if args.no_run:
+        return 0
+    run_id = args.run_id or runs.new_run_id("check-pr")
+    session = new_session(args, run_id, rule_store().load(args.rules), args.rules, tell)
+    if reason:
+        tell("Running as a demo. It is not counted in any score.")
+    case = filters.to_case(pr)
+    return run_one(
+        args,
+        session,
+        answer=answer,
+        reason=reason,
+        mode="check_pr",
+        repo=case.repo,
+        repo_dir=repo_dir_for(case.repo, case.base_sha, tell),
+        issue_no=case.issue_no,
+        pr_number=case.pr_no,
+        title=case.title,
+        body=case.body,
+        base_sha=case.base_sha,
+    )
+
+
+def run_locate(args: argparse.Namespace) -> int:
+    tell = note if args.json else say
+    token = config.load().github_token()
+    issue = github.issue(args.repo, args.issue, token, report=note)
+    run_id = args.run_id or runs.new_run_id("locate")
+    session = new_session(args, run_id, rule_store().load(args.rules), args.rules, tell)
+    if issue["state"] == "CLOSED":
+        tell("Warning: this issue is closed, so the code may already contain the fix.")
+    folder = github.clone(args.repo, config.REPOS_DIR, report=tell)
+    sha = github.newest_commit(folder)
+    tell(f"using the newest commit of the default branch: {sha[:10]}")
+    return run_one(
+        args,
+        session,
+        mode="locate",
+        repo=args.repo,
+        repo_dir=folder,
+        issue_no=args.issue,
+        pr_number=None,
+        title=issue["title"],
+        body=issue["body"] or "",
+        base_sha=sha,
+    )
+
+
+def run_split(args: argparse.Namespace) -> int:
+    cases = read_case_file(args.cases)
+    changed = split.assign(cases, args.size)
+    if changed:
+        filters.write_jsonl(Path(args.cases), (case.to_dict() for case in cases))
+    else:
+        say("The cases are already split. Nothing was changed.")
+    for name, count in sorted(split.counts(cases).items()):
+        say(f"{name}: {count}")
+    if changed and len(cases) < args.size:
+        say(f"Note: there are only {len(cases)} clean cases, fewer than {args.size}.")
+    return 0
+
+
+def run_learn(args: argparse.Namespace) -> int:
+    cases = read_case_file(args.cases)
+    store = rule_store()
+    base = new_session(args, "learn", [], 0)
+    waiting = min(args.limit, sum(case.split == "learn" for case in cases))
+    if not confirm(args, base, waiting):
+        say("Nothing was run.")
+        return 1
+
+    def run_cases(
+        chosen: Sequence[Case], rules: Sequence[Rule], version: int | str, run_id: str
+    ) -> list[dict[str, Any]]:
+        session = new_session(args, run_id, rules, version)
+        folder = runs.run_folder(config.RUNS_DIR, run_id)
+        runner.run_cases(chosen, lambda case: predict_case(session, case), folder, session.settings, say)
+        paths = (runs.result_path(folder, case.repo, case.pr_no) for case in chosen)
+        return [result for path in paths if (result := runs.read_result(path))]
+
+    decisions = learn.learn(
+        cases,
+        store,
+        run_cases,
+        lambda case, result: reflect.propose(base.llm, case, result),
+        base.selection.model,
+        limit=args.limit,
+        report=say,
+    )
+    accepted = sum(decision.accepted for decision in decisions)
+    say(f"{len(decisions)} rules decided, {accepted} accepted. Latest rule set: {store.latest()}")
+    return 0
+
+
+def run_rollback(args: argparse.Namespace) -> int:
+    version = rule_store().rollback(args.to)
+    say(f"Rule set version {version} now holds the rules of version {args.to}.")
     return 0
 
 
@@ -111,11 +330,6 @@ def run_usage(args: argparse.Namespace) -> int:
     return 0
 
 
-def model_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--provider", help="model provider; see: python -m cli providers")
-    parser.add_argument("--model", help="model name")
-
-
 def positive(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -123,42 +337,86 @@ def positive(text: str) -> int:
     return value
 
 
+def rule_version(text: str) -> int | str:
+    if text == "all":
+        return text
+    if not text.isdigit():
+        raise argparse.ArgumentTypeError('must be a version number or "all"')
+    return int(text)
+
+
+def _model_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--provider", help="model provider; see: python -m cli providers")
+    parser.add_argument("--model", help="model name")
+
+
+def _run_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--run-id", help="name of the run; reuse it to continue a run")
+    parser.add_argument("--run-label", default="", help="separates repeats")
+    parser.add_argument(
+        "--rules", type=rule_version, default=0, help='rule set version or "all"; 0 means none'
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cli", description="FixCompass")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    fetch = commands.add_parser("fetch", help="download fixed issues")
+    def command(name: str, run: Callable[[argparse.Namespace], int], text: str) -> argparse.ArgumentParser:
+        added = commands.add_parser(name, help=text)
+        added.set_defaults(run=run)
+        return added
+
+    command("setup", run_setup, "choose a provider, key and model")
+    _model_options(command("doctor", run_doctor, "check that your setup works"))
+    command("usage", run_usage, "show what you have used today")
+    command("providers", run_providers, "show which providers have a key")
+    command("models", run_models, "list the models your provider offers").add_argument("--provider")
+
+    fetch = command("fetch", run_fetch, "download fixed issues")
     fetch.add_argument("--repo", required=True, help="owner/name")
     fetch.add_argument("--from", dest="date_from", required=True, help="first merge day, YYYY-MM-DD")
     fetch.add_argument("--to", dest="date_to", required=True, help="last merge day, YYYY-MM-DD")
-    fetch.set_defaults(run=run_fetch)
+    command("filter", run_filter, "make clean cases and count rejections")
 
-    filtering = commands.add_parser("filter", help="make clean cases and count rejections")
-    filtering.set_defaults(run=run_filter)
+    locate = command("locate", run_locate, "name files for one issue, using the newest code")
+    locate.add_argument("--repo", required=True, help="owner/name")
+    locate.add_argument("--issue", required=True, type=positive, help="issue number")
+    checking = command("check-pr", run_check_pr, "test the tool against one pull request")
+    checking.add_argument("repo", help="owner/name")
+    checking.add_argument("number", type=positive, help="pull request number")
+    checking.add_argument("--no-run", action="store_true", help="show the filter verdict only")
+    for added in (locate, checking):
+        _model_options(added)
+        _run_options(added)
+        added.add_argument("--json", action="store_true", help="print the saved result as JSON")
 
-    evaluating = commands.add_parser("eval", help="score a method on many cases")
-    evaluating.add_argument("--method", required=True, choices=["bm25"])
+    evaluating = command("eval", run_eval, "score a method on many cases")
+    evaluating.add_argument("--method", required=True, choices=["bm25", "agent"])
     evaluating.add_argument("--cases", default=str(config.CASES_FILE), help="case file")
     evaluating.add_argument("--split", choices=["learn", "validate", "test"])
     evaluating.add_argument("--limit", type=positive, help="only the first N cases, oldest first")
-    evaluating.add_argument("--run-id", help="name of the run; reuse it to continue a run")
-    evaluating.add_argument("--run-label", default="", help="separates repeats")
-    evaluating.set_defaults(run=run_eval)
+    _run_options(evaluating)
+    _model_options(evaluating)
+    evaluating.add_argument("--yes", action="store_true", help="do not ask before running")
 
-    comparing = commands.add_parser("compare", help="compare the scores of two saved runs")
+    comparing = command("compare", run_compare, "compare the scores of two saved runs")
     comparing.add_argument("run_a", metavar="RUN_A")
     comparing.add_argument("run_b", metavar="RUN_B")
-    comparing.set_defaults(run=run_compare)
 
-    commands.add_parser("setup", help="choose a provider, key and model").set_defaults(run=run_setup)
-    checking = commands.add_parser("doctor", help="check that your setup works")
-    model_options(checking)
-    checking.set_defaults(run=run_doctor)
-    commands.add_parser("usage", help="show what you have used today").set_defaults(run=run_usage)
-    commands.add_parser("providers", help="show which providers have a key").set_defaults(run=run_providers)
-    listing = commands.add_parser("models", help="list the models your provider offers")
-    listing.add_argument("--provider")
-    listing.set_defaults(run=run_models)
+    splitting = command("split", run_split, "split cases by date")
+    splitting.add_argument("--cases", default=str(config.CASES_FILE), help="case file")
+    splitting.add_argument("--size", type=positive, default=split.STUDY_SIZE, help="size of the study")
+
+    learning = command("learn", run_learn, "propose rules from misses and test them")
+    learning.add_argument("--cases", default=str(config.CASES_FILE), help="case file")
+    learning.add_argument("--limit", type=positive, default=10, help="most rules to decide on")
+    learning.add_argument("--run-label", default="", help="separates repeats")
+    _model_options(learning)
+    learning.add_argument("--yes", action="store_true", help="do not ask before running")
+
+    rolling = command("rollback", run_rollback, "make a new rule set version from an older one")
+    rolling.add_argument("--to", required=True, type=int, help="the version to copy")
     return parser
 
 
@@ -166,11 +424,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.run(args)
-    except (config.ConfigError, github.GitHubError, ProviderError, ValueError, OSError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+    except usage.LimitReached as error:
+        note(f"Stopped: {error}\nWhat is finished stays saved.")
+        return LIMIT_EXIT
+    except (config.ConfigError, github.GitHubError, ProviderError, FatalError, ValueError, OSError) as error:
+        note(f"Error: {error}")
         return 1
     except KeyboardInterrupt:
-        print("Stopped. Run the command again to continue.", file=sys.stderr)
+        note("Stopped. Run the command again to continue.")
         return 130
 
 

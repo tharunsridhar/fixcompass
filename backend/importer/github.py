@@ -201,6 +201,62 @@ def fetch(
         number += 1
 
 
+def _pull_request_fields() -> str:
+    """The fields of one pull request, copied from the search query so both always match."""
+    query = QUERY_FILE.read_text(encoding="utf-8")
+    start = query.index("{", query.index("... on PullRequest")) + 1
+    depth, position = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(query[position], 0)
+        position += 1
+    return query[start : position - 1]
+
+
+def _in_repository(
+    repo: str, kind: str, fields: str, number: int, token: str, **options: Any
+) -> dict[str, Any]:
+    owner, name = check_repo(repo)
+    query = (
+        "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) "
+        f"{{ {kind}(number: $number) {{ {fields} }} }} }}"
+    )
+    variables = {"owner": owner, "name": name, "number": number}
+    reply = graphql(query, variables, token, **options)
+    found = (reply["data"].get("repository") or {}).get(kind)
+    if not found:
+        raise GitHubError(f"{repo} has no {kind} number {number}, or you cannot see it.")
+    return found
+
+
+def pull_request(repo: str, number: int, token: str, **options: Any) -> dict[str, Any]:
+    """One pull request with the same fields the search returns."""
+    return _in_repository(repo, "pullRequest", _pull_request_fields(), number, token, **options)
+
+
+def issue(repo: str, number: int, token: str, **options: Any) -> dict[str, Any]:
+    return _in_repository(repo, "issue", "number title body state", number, token, **options)
+
+
+def newest_commit(repo_dir: Path) -> str:
+    """Fetch, then return the newest commit of the default branch."""
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(repo_dir), *args], capture_output=True, text=True, encoding="utf-8"
+        )
+
+    fetched = git("fetch", "--quiet", "origin")
+    if fetched.returncode != 0:
+        raise GitHubError(f"git fetch failed: {fetched.stderr.strip()}")
+    found = git("rev-parse", "--verify", "--quiet", "origin/HEAD^{commit}")
+    if found.returncode != 0:
+        git("remote", "set-head", "origin", "--auto")
+        found = git("rev-parse", "--verify", "--quiet", "origin/HEAD^{commit}")
+    if found.returncode != 0:
+        raise GitHubError(f"Could not find the default branch of {repo_dir}.")
+    return found.stdout.strip()
+
+
 def ensure_commit(repo_dir: Path, sha: str) -> None:
     """Fetch one old commit if the clone does not have it."""
     if not re.fullmatch(r"[0-9a-fA-F]{40}", sha):

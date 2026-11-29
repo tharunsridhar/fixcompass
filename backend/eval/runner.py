@@ -16,6 +16,14 @@ def select_cases(cases: Sequence[Case], split: str | None = None, limit: int | N
     return chosen if limit is None else chosen[:limit]
 
 
+def unfinished(cases: Sequence[Case], folder: Path, settings: dict[str, Any]) -> int:
+    """How many cases still need a run. Refuses a folder saved with other settings."""
+    if folder.is_dir():
+        runs.check_resume(runs.load_results(folder), settings)
+    saved = (runs.read_result(runs.result_path(folder, case.repo, case.pr_no)) for case in cases)
+    return sum(result is None or result["status"] == "provider_error" for result in saved)
+
+
 def run_cases(
     cases: Sequence[Case],
     predict: Callable[[Case], dict[str, Any]],
@@ -26,19 +34,23 @@ def run_cases(
     """Predict every case not already saved in the folder, then write the summary."""
     if folder.is_dir():
         runs.check_resume(runs.load_results(folder), settings)
-    results = []
-    for position, case in enumerate(cases, start=1):
-        path = runs.result_path(folder, case.repo, case.pr_no)
-        result = runs.read_result(path)
-        # A provider error is never scored, so that case is run again.
-        if result is None or result["status"] == "provider_error":
-            result = predict(case)
-            runs.evaluate(result, case.answer_files, None)
-            runs.write_json(path, result)
-            report(f"{position}/{len(cases)} {case.repo}#{case.pr_no} {result['status']}")
-        else:
-            report(f"{position}/{len(cases)} {case.repo}#{case.pr_no} already saved")
-        results.append(result)
-    summary = runs.summarize(settings["method"], results)
-    runs.write_json(folder / runs.SUMMARY_NAME, summary)
+    results: list[dict[str, Any]] = []
+    try:
+        for position, case in enumerate(cases, start=1):
+            path = runs.result_path(folder, case.repo, case.pr_no)
+            result = runs.read_result(path)
+            # A provider error is never scored, so that case is run again.
+            if result is None or result["status"] == "provider_error":
+                result = predict(case)
+                runs.evaluate(result, case.answer_files, None)
+                runs.write_json(path, result)
+                report(f"{position}/{len(cases)} {case.repo}#{case.pr_no} {result['status']}")
+            else:
+                report(f"{position}/{len(cases)} {case.repo}#{case.pr_no} already saved")
+            results.append(result)
+    finally:
+        # Written even when a limit or Ctrl+C stops the run, for the cases finished so far.
+        if results:
+            summary = runs.summarize(settings["method"], results)
+            runs.write_json(folder / runs.SUMMARY_NAME, summary)
     return summary

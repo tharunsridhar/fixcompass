@@ -55,6 +55,7 @@ def new_result(**values: Any) -> dict[str, Any]:
         "rules_applied": [],
         "steps": [],
         "tool_mode": None,
+        "answered_by": [],
         "issue_truncated": False,
         "usage": {"requests": 0, "input_tokens": 0, "output_tokens": 0, "cached_replies": 0},
         "limits": [],

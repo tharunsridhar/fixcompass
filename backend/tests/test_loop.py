@@ -1,0 +1,256 @@
+import json
+
+import pytest
+from agent import loop, prompts, session, tools
+from agent.llm import LLM
+from agent.providers import registry
+from agent.providers.base import REFUSED, ProviderError, Reply, ToolCall
+from agent.providers.fake import FakeProvider, calls, says
+from eval import runs
+from schema import Rule
+
+GOOD = {"files": [{"path": "src/store.py", "reason": "Saves the history"}]}
+
+
+def submit(files=GOOD, **values):
+    return calls(("submit", files), **values)
+
+
+def look(**values):
+    return calls(("search_code", {"query": "history"}), **values)
+
+
+def run(tiny_repo, tmp_path, replies, **options):
+    provider = FakeProvider(replies, can_trim_history=options.pop("trim", True))
+    llm = LLM(provider, {"provider": "fake"}, tmp_path / "cache", sleep=lambda seconds: None)
+    issue = options.pop("issue", "History lost")
+    return loop.run(llm, str(tiny_repo.path), tiny_repo.old, issue, **options), provider
+
+
+def test_lp_01_a_normal_submit(tiny_repo, tmp_path):
+    first = look(input_tokens=10, output_tokens=2, model="m")
+    outcome, provider = run(tiny_repo, tmp_path, [first, submit(input_tokens=20, model="m")])
+    assert outcome.status == "submitted"
+    assert outcome.files == [{"rank": 1, "path": "src/store.py", "reason": "Saves the history"}]
+    assert [(step["n"], step["tool"], step["ok"]) for step in outcome.steps] == [
+        (1, "search_code", True),
+        (2, "submit", True),
+    ]
+    assert outcome.usage == {"requests": 2, "input_tokens": 30, "output_tokens": 2, "cached_replies": 0}
+    assert outcome.answered_by == ["m"]
+    last = provider.requests[1]["history"][-1]
+    assert last["role"] == "tool" and last["content"].endswith("[11 steps left]")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        [{"path": "src/added_later.py", "reason": "r"}],
+        [],
+        [{"path": f"f{number}", "reason": "r"} for number in range(6)],
+        [{"path": "src", "reason": "a folder"}],
+        [{"path": "../x", "reason": "r"}],
+        [{"path": "src/store.py"}],
+        [{"path": "src/store.py", "reason": "r"}, {"path": "./src/store.py", "reason": "r"}],
+        ["src/store.py"],
+        "src/store.py",
+    ],
+)
+def test_lp_02_one_correction_then_invalid_submit(tiny_repo, tmp_path, files):
+    bad = submit({"files": files})
+    outcome, _ = run(tiny_repo, tmp_path, [bad, submit()])
+    assert outcome.status == "submitted"
+    outcome, provider = run(tiny_repo, tmp_path / "b", [bad, submit({"files": files}, prefix="again")])
+    assert outcome.status == "invalid_submit" and outcome.files == []
+    assert "submit once more" in provider.requests[1]["history"][-1]["content"]
+
+
+def test_lp_03_never_submitting_hits_the_step_limit(tiny_repo, tmp_path):
+    replies = [look(prefix=str(number)) for number in range(12)]
+    outcome, provider = run(tiny_repo, tmp_path, replies)
+    assert outcome.status == "step_limit" and len(provider.requests) == 12
+    assert "call submit now" in provider.requests[11]["history"][-1]["content"]
+
+
+def test_lp_04_a_reply_without_a_tool_call_gets_a_reminder(tiny_repo, tmp_path):
+    outcome, provider = run(tiny_repo, tmp_path, [says("It is probably store.py"), submit()])
+    assert outcome.status == "submitted"
+    assert provider.requests[1]["history"][-1] == {
+        "role": "user",
+        "content": f"{prompts.REMINDER} [11 steps left]",
+    }
+
+
+@pytest.mark.parametrize(
+    "reply, message",
+    [
+        (calls(("delete_all", {})), "There is no tool"),
+        (calls(("read_file", {"path": "nope"})), "There is no file"),
+        (calls(("read_file", {"path": "/etc/passwd"})), "Refused path"),
+    ],
+)
+def test_lp_05_and_06_a_failing_tool_does_not_stop_the_run(tiny_repo, tmp_path, reply, message):
+    outcome, provider = run(tiny_repo, tmp_path, [reply, submit()])
+    assert outcome.status == "submitted" and outcome.steps[0]["ok"] is False
+    assert message in provider.requests[1]["history"][-1]["content"]
+
+
+def test_unreadable_arguments_are_reported_to_the_model(tiny_repo, tmp_path):
+    broken = Reply("", [ToolCall("x", "submit", {}, "not valid JSON")], {"role": "assistant"})
+    outcome, provider = run(tiny_repo, tmp_path, [broken, submit()])
+    assert outcome.status == "submitted"
+    assert "not valid JSON" in provider.requests[1]["history"][-1]["content"]
+
+
+def test_every_call_gets_a_result(tiny_repo, tmp_path):
+    two = calls(("list_dir", {"path": ""}), ("file_history", {"path": "src/store.py"}))
+    outcome, provider = run(tiny_repo, tmp_path, [two, submit()])
+    history = provider.requests[1]["history"]
+    assert [message.get("tool_call_id") for message in history[-2:]] == ["call-1", "call-2"]
+
+
+def test_a_refusal_ends_the_run(tiny_repo, tmp_path):
+    outcome, _ = run(tiny_repo, tmp_path, [says("", stop=REFUSED)])
+    assert outcome.status == "refused" and outcome.files == []
+
+
+def test_a_provider_that_keeps_failing_gives_provider_error(tiny_repo, tmp_path):
+    outcome, _ = run(tiny_repo, tmp_path, [ProviderError("down", 500)] * 4)
+    assert outcome.status == "provider_error" and "down" in outcome.error
+
+
+def big_history(tiny_repo):
+    (tiny_repo.path / "big.txt").write_text(("history " * 40 + "\n") * 80, encoding="utf-8")
+    from conftest import git
+
+    git(tiny_repo.path, "add", "-A")
+    git(tiny_repo.path, "commit", "-q", "-m", "big")
+    tiny_repo.old = git(tiny_repo.path, "rev-parse", "HEAD")
+    reads = [calls(("read_file", {"path": "big.txt"}), prefix=str(number)) for number in range(8)]
+    return [*reads, submit()]
+
+
+def test_lp_07_trimming_keeps_every_call_id(tiny_repo, tmp_path):
+    outcome, provider = run(tiny_repo, tmp_path, big_history(tiny_repo))
+    history = provider.requests[-1]["history"]
+    results = [message for message in history if message["role"] == "tool"]
+    assert [message["tool_call_id"] for message in results] == [f"{n}-1" for n in range(8)]
+    assert results[0]["content"] == loop.REMOVED
+    assert results[-1]["content"] != loop.REMOVED
+    assert len(history) == 1 + 8 * 2
+    assert outcome.status == "submitted"
+
+
+def test_lp_08_history_that_cannot_be_trimmed_is_unchanged(tiny_repo, tmp_path):
+    _, provider = run(tiny_repo, tmp_path, big_history(tiny_repo), trim=False)
+    results = [m for m in provider.requests[-1]["history"] if m["role"] == "tool"]
+    assert all(message["content"] != loop.REMOVED for message in results)
+
+
+def test_lp_10_the_prompt_holds_no_answer(tiny_repo, tmp_path):
+    _, provider = run(tiny_repo, tmp_path, [submit()])
+    first = provider.requests[0]
+    text = first["system"] + json.dumps(first["history"])
+    assert "src/store.py" not in text and "SECRET_FIX_MARKER" not in text
+
+
+def agent(monkeypatch, replies, rules=(), run_id="r1"):
+    provider = FakeProvider(replies)
+    monkeypatch.setattr(registry, "create", lambda selection: provider)
+    selection = registry.Selection(registry.PROVIDERS["fake"], "fake-model", "", "native")
+    return session.AgentSession(selection, run_id, rules=rules, rule_set_version=1), provider
+
+
+def predict(made, tiny_repo, title="History lost", body="after refresh"):
+    return made.run(
+        mode="eval",
+        repo="owner/name",
+        repo_dir=tiny_repo.path,
+        issue_no=12,
+        pr_number=15,
+        title=title,
+        body=body,
+        base_sha=tiny_repo.old,
+    )
+
+
+def rule(number, trigger, repo="owner/name"):
+    return Rule(f"r{number}", repo, [trigger], f"advice number {number}", "owner/name#1", "active")
+
+
+def test_lp_09_only_matching_rules_are_sent(monkeypatch, tiny_repo):
+    rules = [rule(1, "refresh"), rule(2, "printer"), rule(3, "refresh", repo="other/repo")]
+    made, provider = agent(monkeypatch, [submit()], rules)
+    result = predict(made, tiny_repo)
+    system = provider.requests[0]["system"]
+    assert "advice number 1" in system
+    assert "advice number 2" not in system and "advice number 3" not in system
+    assert result["rules_applied"] == ["r1"]
+
+
+def test_lp_11_a_long_issue_is_cut(monkeypatch, tiny_repo):
+    made, provider = agent(monkeypatch, [submit()])
+    result = predict(made, tiny_repo, body="x" * 9_000)
+    sent = provider.requests[0]["history"][0]["content"]
+    assert result["issue_truncated"] and "[issue text cut here]" in sent
+    assert sent == prompts.issue_text("History lost", "x" * 9_000)[0]
+
+
+def test_out_01_a_saved_result_has_every_field(monkeypatch, tiny_repo):
+    made, _ = agent(monkeypatch, [look(), submit()])
+    result = predict(made, tiny_repo)
+    runs.evaluate(result, ["src/store.py"], None)
+    expected = {
+        "schema_version",
+        "run_id",
+        "mode",
+        "repo",
+        "issue",
+        "pr_number",
+        "base_sha",
+        "provider",
+        "model",
+        "prompt_version",
+        "rule_set_version",
+        "status",
+        "files",
+        "rules_applied",
+        "steps",
+        "tool_mode",
+        "issue_truncated",
+        "usage",
+        "limits",
+        "seconds",
+        "evaluation",
+        "error",
+    }
+    assert expected <= set(json.loads(json.dumps(result)))
+    assert result["evaluation"]["recall_at_5"] == 1.0
+    assert (result["provider"], result["prompt_version"]) == ("fake", prompts.PROMPT_VERSION)
+
+
+def test_out_02_a_provider_error_is_not_scored(monkeypatch, tiny_repo):
+    made, _ = agent(monkeypatch, [ProviderError("down", 503)] * 4)
+    made.llm.sleep = lambda seconds: None
+    result = predict(made, tiny_repo)
+    runs.evaluate(result, ["src/store.py"], None)
+    assert result["status"] == "provider_error" and result["evaluation"] is None
+    assert runs.scores([result]) == {}
+    assert runs.summarize("agent", [result])["errors"] == 1
+
+
+@pytest.mark.parametrize("status", ["step_limit", "invalid_submit", "refused"])
+def test_other_endings_score_zero(status):
+    result = runs.new_result(status=status, repo="o/n", pr_number=1)
+    runs.evaluate(result, ["a.py"], None)
+    assert runs.scores([result]) == {"o/n#1": 0.0}
+
+
+def test_the_tools_offered_to_the_model():
+    assert [tool.name for tool in tools.TOOLS] == [
+        "search_code",
+        "list_dir",
+        "read_file",
+        "file_history",
+        "submit",
+    ]

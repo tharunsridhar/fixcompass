@@ -19,6 +19,8 @@ RUNS_DIR = DATA_DIR / "runs"
 CASES_FILE = DATA_DIR / "cases.jsonl"
 REJECTED_FILE = DATA_DIR / "rejected.jsonl"
 USAGE_FILE = DATA_DIR / "usage.jsonl"
+RULES_FILE = DATA_DIR / "rules.jsonl"
+RULE_SETS_FILE = DATA_DIR / "rule_sets.jsonl"
 
 
 class ConfigError(Exception):
