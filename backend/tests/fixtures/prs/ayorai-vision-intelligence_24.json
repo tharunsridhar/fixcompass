@@ -1,0 +1,66 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Goal\n\nCreate a minimal example showing an agent request moving through policy evaluation, tool decision, and audit/tracing output.\n\n## Scope\n\n- Use synthetic data.\n- Keep the example deterministic.\n- Reuse existing project interfaces where possible.\n- Add a short explanation and test the example.\n\n## Acceptance criteria\n\n- Example runs locally.\n- Expected trace/audit events are documented.\n- No external actions or production credentials are required.",
+    "createdAt": "2026-09-23T11:42:29Z",
+    "lastEditedAt": null,
+    "number": 17,
+    "repository": {
+     "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+    },
+    "title": "[Good First Issue] Add an execution tracing example"
+   }
+  ]
+ },
+ "createdAt": "2026-09-24T08:19:42Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "README.md"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "docs/execution-tracing-example.md"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "examples/execution_tracing_example.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/test_execution_tracing_example.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "e4aeeb1f4aa3319aa8c329c88d0b6994b8b13a2d",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 23,
+        "repository": {
+         "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+        }
+       }
+      ]
+     },
+     "oid": "e0d6c7391b24e2e36255bad291db73848ea32bc4"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-24T10:49:51Z",
+ "number": 24,
+ "repository": {
+  "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+ },
+ "title": "docs: add execution tracing example"
+}

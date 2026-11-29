@@ -1,0 +1,66 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## What's wrong\n\n- The reference reviewer (`tracekit reviewer serve`) keeps the ids of the approvals it answered in memory:\n  `self.seen = set()` (tracekit/reviewer.py:145).\n- `poll` reviews every listed approval not in `seen` (tracekit/reviewer.py:164-182). In shadow mode the signer records\n  each answer as an `approval.suggested` and leaves the approval listed for agents (tracekit/signer/service.py:3880-3882).\n  So after a restart the reviewer judges it again: a second model call and a second `approval.suggested`\n  (docs/limits.md:458).\n- Enforce mode isn't affected: an answered approval is no longer `requested`, so it isn't listed.\n\n## What a fix looks like\n\n1. Add an optional config key, for example `state_file`, to `KEYS` (tracekit/reviewer.py:43). Resolve it against the\n   config file's folder in `load` (line 61), as the token files are.\n2. Keep the `seen` ids in that file. Read it when the reviewer starts; write it atomically with\n   `tracekit.deploy.files.write_json` (mode 0600) when `seen` changes. `poll` already drops ids that are no longer\n   listed (tracekit/reviewer.py:181-182), so the file stays small.\n3. Without the key, nothing changes. A file that is missing or can't be parsed is logged, and the reviewer starts as\n   today.\n\n## To claim it\n\nTests go in tests/test_reviewer.py, class `TestShadow` (line 162), next to `test_a_shadow_suggestion_is_sent_once`\n(line 172). `Case.reviewer` (line 60) builds a `reviewer.Reviewer`; a restart is a second one built with the same\nstate file. The `Model` stub (line 47) keeps the view of each model call in `views`. Run:\n\n```\npython -m pytest tests/test_reviewer.py\n```\n\nIn the same PR, document the key in docs/approvals.md#the-reference-reviewer and reword docs/limits.md:458.\n\n## Tests the PR must include\n\n1. A reviewer with a `state_file` polls once; a second reviewer with the same file polls: one `approval.suggested` in\n   the records and one model call. Fails on main.\n2. Without `state_file`, behaviour is as today.\n3. A corrupt state file: the reviewer starts and answers as today.\n\nComment here to claim it. Commits need a DCO sign-off (`git commit -s`).\n",
+    "createdAt": "2026-11-18T11:01:38Z",
+    "lastEditedAt": null,
+    "number": 959,
+    "repository": {
+     "nameWithOwner": "Cygnux-Labs/Tracekit"
+    },
+    "title": "Reference reviewer: don't send a second shadow suggestion after a restart"
+   }
+  ]
+ },
+ "createdAt": "2026-11-20T10:36:49Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/approvals.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/limits.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/test_reviewer.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tracekit/reviewer.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "cf15f2a0c908b4640b29616466fc76d819d9ea61",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 1058,
+        "repository": {
+         "nameWithOwner": "Cygnux-Labs/Tracekit"
+        }
+       }
+      ]
+     },
+     "oid": "5e9b2d2a5214a6f24e3d61967d7758a9cdb0d162"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-22T00:22:54Z",
+ "number": 1046,
+ "repository": {
+  "nameWithOwner": "Cygnux-Labs/Tracekit"
+ },
+ "title": "fix(reviewer): persist answered approval ids so a restart does not re-suggest"
+}

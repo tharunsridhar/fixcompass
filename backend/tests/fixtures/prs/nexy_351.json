@@ -1,0 +1,206 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## What happens\n\nThere is no built-in health endpoint: `/health` answers 404. Every deployment behind a load balancer or on Kubernetes writes its own.\n\n## Proposal\n\nAn opt-in setting (for example `useHealth`) that serves:\n\n- `GET /health/live`: 200 as long as the process answers;\n- `GET /health/ready`: 200 once startup hooks have run, 503 while starting or shutting down.\n\nThe endpoints are left out of the access log and of the OpenAPI schema. They are off by default, so no path is taken from a project.\n\n## Done when\n\n- Both endpoints follow the startup and shutdown lifecycle, and a test proves it.\n- `docs/deployment/README.md` shows a Kubernetes probe that uses them.\n\nInspired by fastapi/fastapi#1907.\n",
+    "createdAt": "2026-11-05T10:17:27Z",
+    "lastEditedAt": null,
+    "number": 86,
+    "repository": {
+     "nameWithOwner": "NexyPy/nexy"
+    },
+    "title": "A health endpoint for load balancers and Kubernetes probes"
+   }
+  ]
+ },
+ "createdAt": "2026-11-08T00:12:43Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ar/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ar/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ar/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/bn/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/bn/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/bn/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/de/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/de/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/de/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/es/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/es/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/es/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/fr/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/fr/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/fr/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/hi/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/hi/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/hi/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/id/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/id/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/id/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/pt/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/pt/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/pt/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ru/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ru/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ru/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ur/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ur/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/ur/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/zh/TRANSLATIONS.json"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/zh/deployment/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/zh/reference/config.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "nexy/core/models.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "nexy/helpers/server/health.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "nexy/modules/routers/app.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/unit/nexy/routers/test_health.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "5173cb846fd759b84a0e55be3f54fb6903dfacb8",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 353,
+        "repository": {
+         "nameWithOwner": "NexyPy/nexy"
+        }
+       }
+      ]
+     },
+     "oid": "02ea3f70844cc0bb03d73d383b04a04c4b6d28e2"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-08T02:29:10Z",
+ "number": 351,
+ "repository": {
+  "nameWithOwner": "NexyPy/nexy"
+ },
+ "title": "feat(server): add opt-in /health/live and /health/ready endpoints"
+}

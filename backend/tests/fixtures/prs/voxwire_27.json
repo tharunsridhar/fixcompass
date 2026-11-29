@@ -1,0 +1,106 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "Add a `SILENCE_TIMEOUT_SECONDS` setting (0 = off). If neither the caller nor the AI produces audio above a small threshold for that long, hang up with end reason `silence`. The pipeline loops in `services/audio_pipeline.py` see every chunk.",
+    "createdAt": "2026-11-06T15:51:35Z",
+    "lastEditedAt": null,
+    "number": 15,
+    "repository": {
+     "nameWithOwner": "AnjalLLL/voxwire"
+    },
+    "title": "End calls after N seconds of silence"
+   }
+  ]
+ },
+ "createdAt": "2026-11-28T18:01:57Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": ".env.example"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/configuration.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/js-sdk.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/protocol.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "js/src/index.d.ts"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "js/src/index.js"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/api/signaling.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/api/telephony.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/core/config.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/services/audio_pipeline.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/utils/audio_codec.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/tests/test_phase3.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "fede9cbe0ed71eeb989fb7122980d0783822dfac",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 28,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "0f59d4275585c82d13a91d92ce5ef0674f7cea32"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-29T07:01:17Z",
+ "number": 27,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Add SILENCE_TIMEOUT_SECONDS to hang up silent calls"
+}

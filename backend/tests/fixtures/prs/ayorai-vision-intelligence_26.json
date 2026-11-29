@@ -1,0 +1,44 @@
+{
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "createdAt": "2026-09-24T13:13:03Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": ".github/workflows/ai-shield.yml"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": ".github/workflows/ci.yml"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": ".github/workflows/security.yml"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "235b4c0832454d113d90ad53dbf16ff4bc97af59",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "d17c5ef9483452e1d69011ab8943203f7da6e64a"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-25T10:42:05Z",
+ "number": 26,
+ "repository": {
+  "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+ },
+ "title": "fix: restore CI and AI Shield workflow YAML"
+}

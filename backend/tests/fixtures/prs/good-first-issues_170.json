@@ -1,0 +1,51 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Problem\n\n#167 drops `good first issue` from the labels column, but the comparison is case-sensitive. GitHub's label search isn't, so repos that use `Good First Issue` or `Good first issue` also land in the CSV and keep the label. In the current file there are some rows with that behaviour.\n\n## Desired behavior\n\nCompare case-insensitively in `extract_issue_data` (`app/core/api_handler.py`), so every variant is dropped.\n\n## Thoughts & Additional Info\n\nOne-line change, but please add a capitalized variant to the test.",
+    "createdAt": "2026-09-24T12:12:12Z",
+    "lastEditedAt": null,
+    "number": 169,
+    "repository": {
+     "nameWithOwner": "drkrillo/good-first-issues"
+    },
+    "title": "[ENHANCEMENT]: Drop good first issue from labels regardless of case"
+   }
+  ]
+ },
+ "createdAt": "2026-09-24T13:12:48Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "app/core/api_handler.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "app/tests/test_api_handler.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "f15c7473b6ce7d122ec306d38f89ea497f64d2ac",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "48590deb3495117a4df1e3e6d0ab60131bd11c04"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-24T15:01:50Z",
+ "number": 170,
+ "repository": {
+  "nameWithOwner": "drkrillo/good-first-issues"
+ },
+ "title": "fix: drop good first issue label case-insensitively"
+}

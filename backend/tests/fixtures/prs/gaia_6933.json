@@ -1,0 +1,62 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "Every copy-pasted workflow in this guide dies at the backend step with ModuleNotFoundError, and because the server is backgrounded the job keeps going until the eval fails later with an unrelated-looking connection error.\n\n<details>\n<summary>🔍 Evidence and location</summary>\n\n**Where:** `docs/guides/eval-ci.mdx` · `Quick Start: GitHub Actions -> Start Agent UI backend step (repeated in all three workflows)`\n**Evidence:**\n\n```\nTranscript Step 3 (run twice, reproduced, not a flake):\n$ <RUN_DIR>/venv/Scripts/python.exe -m gaia.ui.server > /tmp/uiserver.log 2>&1 &\n$ sleep 20 -> bg pid=1372 alive=no ; curl http://localhost:4200/health -> http=000\n  File \".../venv/Lib/site-packages/gaia/ui/server.py\", line 30, in <module>\n    from fastapi import FastAPI, Request\nModuleNotFoundError: No module named 'fastapi'\n\nIndependently confirmed in setup.py: install_requires (opens at line 121) ends at the pywin32 entry immediately before extras_require begins; fastapi/uvicorn appear ONLY under the api extra (setup.py:160-161) and the ui extra (setup.py:175-176). The eval extra is anthropic/bs4/scikit-learn/numpy/pypdf/reportlab/tiktoken only - no fastapi, no uvicorn. The doc installs with .[eval] at L52, L169, L287, L325 and then runs python -m gaia.ui.server at L59, L174, L291, L328.\n```\n\n**Severity:** 🔴 high\n**Auto-fixable:** yes — apply `bug` to let auto-fix open the PR\n</details>\n\nNot acting on this? Close it with the `audit-wontfix` label and the audit will never re-file it. Applying `bug` instead hands it to the existing auto-fix job.\n\n<!-- audit-key: walkthrough:docs/guides/eval-ci.mdx:quick-start-github-actions -->\n",
+    "createdAt": "2026-09-07T19:58:59Z",
+    "lastEditedAt": null,
+    "number": 3424,
+    "repository": {
+     "nameWithOwner": "amd/gaia"
+    },
+    "title": "All three CI workflows install only \".[eval]\", which does not ship fastapi/uvicorn, so their own Start Agent UI backend step crashes"
+   }
+  ]
+ },
+ "createdAt": "2026-11-07T15:02:57Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/eval.mdx"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/guides/eval-ci.mdx"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/guides/eval.mdx"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "f87bb1d68f409ed21fddf19be985f8e003bc200e",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 6940,
+        "repository": {
+         "nameWithOwner": "amd/gaia"
+        }
+       }
+      ]
+     },
+     "oid": "780b73a9eca9b5daf82cbe3fbaae972e6d84d206"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-07T19:56:03Z",
+ "number": 6933,
+ "repository": {
+  "nameWithOwner": "amd/gaia"
+ },
+ "title": "docs(eval): install the ui extra in the CI guide workflows"
+}

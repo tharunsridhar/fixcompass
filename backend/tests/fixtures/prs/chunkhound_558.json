@@ -1,0 +1,55 @@
+{
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "createdAt": "2026-11-19T10:36:25Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/api/cli/parsers/common_arguments.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/core/git_diff/runner.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/mcp_server/tools.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/unit/test_last_n_commits_range.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "9ddcbddb148cd5bf64e5d41c54ea33547d56b25d",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 571,
+        "repository": {
+         "nameWithOwner": "chunkhound/chunkhound"
+        }
+       }
+      ]
+     },
+     "oid": "e776eba84aaf7e62a84f45385a2817ef3d1927b0"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-23T13:47:07Z",
+ "number": 558,
+ "repository": {
+  "nameWithOwner": "chunkhound/chunkhound"
+ },
+ "title": "docs(search): note last_n_commits range can include extra merged-branch commits"
+}

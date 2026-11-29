@@ -1,0 +1,51 @@
+{
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "createdAt": "2026-11-15T14:19:35Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "semantica_mcp/mcp/schemas.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "semantica_mcp/mcp/tools/reasoning.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/test_mcp_abductive_reasoning.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "6859d520e4fa58d8a03f74c2fd0283791ce6e244",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 2301,
+        "repository": {
+         "nameWithOwner": "semantica-agi/semantica"
+        }
+       }
+      ]
+     },
+     "oid": "01664d7b284db62f5056f52d3bc15a13d2dbfe65"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-26T06:40:10Z",
+ "number": 2265,
+ "repository": {
+  "nameWithOwner": "semantica-agi/semantica"
+ },
+ "title": "fix(mcp): make abductive_reasoning accept strings and rules and return JSON"
+}

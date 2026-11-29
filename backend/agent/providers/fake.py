@@ -21,7 +21,7 @@ def calls(*requests: tuple[str, dict[str, Any]], prefix: str = "call", **values:
 class FakeProvider:
     def __init__(
         self,
-        replies: Sequence[Reply | Exception] = (),
+        replies: Sequence[Reply | BaseException] = (),
         *,
         can_trim_history: bool = True,
         models: Sequence[str] = ("fake-model",),
@@ -36,7 +36,7 @@ class FakeProvider:
         if not self.replies:
             raise AssertionError("The fake model has no reply left.")
         item = self.replies.pop(0)
-        if isinstance(item, Exception):
+        if isinstance(item, BaseException):
             raise item
         return copy.deepcopy(item)
 

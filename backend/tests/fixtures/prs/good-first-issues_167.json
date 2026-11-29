@@ -1,0 +1,55 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Problem\n\nThe `labels` column is the widest one in the CSV — 57 characters on average across 612 rows — and it is written as a raw Python list repr:\n\n```\n['good first issue', 'ebpfjitter', 'triaged', 'P3']\n```\n\nTwo things are wrong with it. It is a `repr()` leaking into a data file, with brackets and quotes that mean nothing outside Python. And `good first issue` shows up in 535 of the 612 rows because that is exactly what we search for, so a good part of that width carries no information at all.\n\nThe frontend renders whatever columns the CSV has, so this string is what ends up in the table.\n\n## Desired behavior\n\nLabels written as readable text, dropping `good first issue` since the whole table is implicitly that.\n\nThe interesting part is the format. Labels are a list living inside a single CSV cell, so whatever separator you pick has to survive the parser on both ends — the frontend reads this file with PapaParse. Please say in the comments what you plan to use before writing the code.\n\n## Thoughts & Additional Info\n\nWhere to look:\n\n- `extract_issue_data` builds the list — `app/core/api_handler.py:67`\n- `write_output` holds the `fieldnames` — `app/core/api_handler.py:168`\n- `docs/action-usage.md` documents the schema on lines 52, 57 and 71. Line 57 is already outdated, it is missing `created_at` and `updated_at` — worth fixing while you are in there.\n- `index.html` renders every column the CSV has, so nothing needs changing there, but do check the table still looks right.\n\nCI runs the tests on every pull request and fails if coverage drops below 100%, so the new format needs its test in the same PR. See [TESTING.md](../TESTING.md) if you haven't run the suite before.\n\nComment here to claim it and I will assign it to you.",
+    "createdAt": "2026-08-07T03:24:31Z",
+    "lastEditedAt": null,
+    "number": 136,
+    "repository": {
+     "nameWithOwner": "drkrillo/good-first-issues"
+    },
+    "title": "[ENHANCEMENT]: Render labels as readable text instead of a Python list"
+   }
+  ]
+ },
+ "createdAt": "2026-09-23T23:30:33Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "app/core/api_handler.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "app/tests/test_api_handler.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/action-usage.md"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "d3e90e7ea3a79dd5cc72bcb8340400249457bf7a",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "9c1031776300abfbff8fdafcb0882d1f9d181116"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-24T12:10:35Z",
+ "number": 167,
+ "repository": {
+  "nameWithOwner": "drkrillo/good-first-issues"
+ },
+ "title": "fix: render labels as readable text instead of a Python list repr"
+}

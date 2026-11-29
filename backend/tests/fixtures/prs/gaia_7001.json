@@ -1,0 +1,43 @@
+{
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "createdAt": "2026-11-09T11:14:43Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/releases/v0.25.2.mdx"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "7dce2d83f57b6ffddbb2be58307114ce433edf1f",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 6876,
+        "repository": {
+         "nameWithOwner": "amd/gaia"
+        }
+       }
+      ]
+     },
+     "oid": "2abaa51798ab45cb9d8add383c9e1b1f0737bd1c"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-09T16:58:19Z",
+ "number": 7001,
+ "repository": {
+  "nameWithOwner": "amd/gaia"
+ },
+ "title": "docs(releases): drop dead PR and contributor links from v0.25.2 notes"
+}

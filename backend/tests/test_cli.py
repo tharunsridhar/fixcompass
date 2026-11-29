@@ -46,6 +46,11 @@ def saved(run_id):
         ["usage"],
         ["providers"],
         ["models"],
+        ["split"],
+        ["learn"],
+        ["rollback"],
+        ["locate"],
+        ["check-pr"],
     ],
 )
 def test_cli_01_help(command):

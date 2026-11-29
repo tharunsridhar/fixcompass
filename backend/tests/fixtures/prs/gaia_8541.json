@@ -1,0 +1,78 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "`skills_install_from_hub` and `skills_list_installed` fail in the committed baseline and on PR runs because `rss-digest` already ships with the flagship as a bundled skill, so the scenarios' \"not installed yet\" starting point never holds.\n\n**Done when** the scenarios use a hub-only fixture skill that the flagship doesn't bundle (or stage a home without the bundled starter pack), and both pass on main.",
+    "createdAt": "2026-11-02T18:47:10Z",
+    "lastEditedAt": null,
+    "number": 6459,
+    "repository": {
+     "nameWithOwner": "amd/gaia"
+    },
+    "title": "test(eval): skills lifecycle scenarios assume rss-digest isn't installed, but the flagship bundles it"
+   }
+  ]
+ },
+ "createdAt": "2026-11-19T17:44:14Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "eval/scenarios/GAIA_FIXTURE_VALUES.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "eval/scenarios/gaia_skills_lifecycle/skills_hub_search.yaml"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "eval/scenarios/gaia_skills_lifecycle/skills_install_from_hub.yaml"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "eval/scenarios/gaia_skills_lifecycle/skills_list_installed.yaml"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/fixtures/gaia/fixture_hub/README.md"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/fixtures/gaia/fixture_hub/sources/date-format/SKILL.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/unit/test_gaia_eval_fixtures.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "3b3e975f50863245168673f5c2864d07f3aafee4",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 8529,
+        "repository": {
+         "nameWithOwner": "amd/gaia"
+        }
+       }
+      ]
+     },
+     "oid": "0602ed5b8a06330011639b97bc3ab0375b5aa56b"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-19T18:49:16Z",
+ "number": 8541,
+ "repository": {
+  "nameWithOwner": "amd/gaia"
+ },
+ "title": "test(eval): use a hub-only fixture skill in the skills lifecycle scenarios"
+}

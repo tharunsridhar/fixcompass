@@ -1,0 +1,47 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Problem\n\n`tests.yml` runs pytest against `app/`, which is good, but nothing runs the action itself. The published action is `action.yml` plus `app/`, and the README tells people to use `drkrillo/good-first-issues@main`, so whatever lands on main reaches them right away.\n\nThat means `action.yml` can break, a renamed input, a wrong `working-directory`, a dependency that stops installing, and all 27 tests stay green while the action fails for everyone using it.\n\n## Expected behavior\n\nCI runs the action the way a consumer runs it, and fails if nothing comes out.\n\n## How to reproduce\n\nRename an input in `action.yml` and open a PR. Tests pass.\n\n## Evidence\n\n`.github/workflows/tests.yml` runs pytest. No workflow in the repo contains `uses: ./`.\n\n## Thoughts & Additional Info\n\nThe shape is a job that does `uses: ./` against a small known target and then checks the file that comes out, that it exists and that it has more than a header row.\n\nA few things to think through before writing it, and the reason this is not a first issue.\n\nThe action needs a token. `secrets.GITHUB_TOKEN` is there, but PRs from forks get a read only one and no access to repository secrets. So there is a real decision about where this runs: on PRs, on pushes to main, on a schedule, or some mix. I don't have a preferred answer.\n\nPick a target repo that is public and stable, and think about the day it has zero matching issues. A green run that checked nothing is worse than no run at all.\n\nAnd it hits the GitHub API, so it shouldn't run on every push of every branch.\n\nComment here to claim it and I will assign it to you. Happy to discuss the approach before any code.",
+    "createdAt": "2026-08-11T01:07:42Z",
+    "lastEditedAt": null,
+    "number": 149,
+    "repository": {
+     "nameWithOwner": "drkrillo/good-first-issues"
+    },
+    "title": "[FEATURE]: Run the action itself in CI, not just the tests"
+   }
+  ]
+ },
+ "createdAt": "2026-09-24T16:55:51Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "ADDED",
+    "path": ".github/workflows/action-smoke-test.yml"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "3a8307426ec0087bddc3c4301b0ebe3047cbda0d",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "614e71354bd6f6b4754ea4f6a62cd33d86907561"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-25T18:13:54Z",
+ "number": 172,
+ "repository": {
+  "nameWithOwner": "drkrillo/good-first-issues"
+ },
+ "title": "feat: run the action itself in CI"
+}

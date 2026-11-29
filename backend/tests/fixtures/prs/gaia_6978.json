@@ -1,0 +1,90 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "Found in the v0.25 release review (area: rag).\n\nWhen RAG can't open a file to hash it, it falls back to a cache key built from the path alone. If extraction then succeeds anyway (PDF, DOCX, XLSX and PPTX are opened by their own libraries), the chunks are cached under a key that never changes with the file's content. Every later edit to that file keeps serving the first version's text across sessions. Suggested fix: make `_content_key` raise instead of returning a `_notfound` key, so indexing fails loudly when the file can't be read consistently.\n\n<details>\n<summary>🔍 Technical details</summary>\n\n- Severity: **medium**.\n- `RAGSDK._content_key` (`src/gaia/rag/sdk.py` ~L518–535): `except OSError` → `return f\"{sha256(path)}_notfound\"`. The hash goes through `_safe_open`, but `_extract_text_from_pdf` (`PdfReader`), `_extract_text_from_pptx` (`Presentation`), `_extract_text_from_xlsx` (`openpyxl.load_workbook`) and `_extract_text_from_docx` (`Document`) open the path directly. So \"can't hash\" and \"can't extract\" disagree.\n- Reproduced on main: rewriting a file the SDK can't hash yields the identical `..._notfound` key before and after.\n- The docstring calls this benign (\"indexing then fails at extraction\"), which is only true for the text formats.\n- Related, distinct: #4738 (same-session re-index of an edited file).\n- Test sketch: make hashing raise `OSError` for a `.pdf`, index, edit, index in a new `RAGSDK`. Assert it refuses (or re-extracts) rather than serving the old chunks.\n</details>\n",
+    "createdAt": "2026-10-06T00:11:11Z",
+    "lastEditedAt": null,
+    "number": 4800,
+    "repository": {
+     "nameWithOwner": "amd/gaia"
+    },
+    "title": "RAG caches some documents under a path-only key, so later edits are never picked up"
+   }
+  ]
+ },
+ "createdAt": "2026-11-08T11:46:08Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/sdk/sdks/rag.mdx"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "hub/agents/gaia/npm/CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "hub/agents/gaia/python/gaia_agent/chat_agent.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "hub/agents/gaia/python/gaia_agent/interactive.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "hub/agents/gaia/python/tests/test_index_grants_named_file.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "src/gaia/rag/sdk.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/test_rag.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/unit/rag/test_cache_key.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/unit/rag/test_pdf_extraction_errors.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/unit/rag/test_quick_rag_scope.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "c5c35b425b11a7c2fdd1e32bcbea86288671ecda",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 6508,
+        "repository": {
+         "nameWithOwner": "amd/gaia"
+        }
+       }
+      ]
+     },
+     "oid": "6637188400fc6593a533cbc53162f84bcb319806"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-10T10:20:30Z",
+ "number": 6978,
+ "repository": {
+  "nameWithOwner": "amd/gaia"
+ },
+ "title": "fix(rag): refuse to index a document whose bytes cannot be read for the cache key"
+}

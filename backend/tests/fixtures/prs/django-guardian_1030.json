@@ -1,0 +1,59 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "# Content\n\nWith `GUARDIAN_AUTO_PREFETCH = True`, every permission check against a model that declares its own object permission model returns `False`, even when the permission exists in that model's table.\n\n## Reproduce\n\nUsing the test app, where `Project` has `ProjectUserObjectPermission` and `ProjectGroupObjectPermission`:\n\n```python\ngroup = Group.objects.create(name=\"g\")\nuser = User.objects.create(username=\"u\", is_active=True)\nuser.groups.add(group)\nproject = Project.objects.create(name=\"p\")\nassign_perm(\"change_project\", group, project)\n\nProjectGroupObjectPermission.objects.count()   # 1\n\nguardian_settings.AUTO_PREFETCH = True\nget_perms(group, project)                      # []        expected ['change_project']\nObjectPermissionChecker(group).has_perm(\"change_project\", project)   # False\nuser.has_perm(\"testapp.change_project\", project)                     # False\n```\n\nWith `AUTO_PREFETCH` off, the same checks return the permission.\n\n## Cause\n\n`ObjectPermissionChecker._prefetch_cache()` resolves the permission models without an object:\n\n```python\nUserObjectPermission = get_user_obj_perms_model()\nGroupObjectPermission = get_group_obj_perms_model()\n```\n\nBoth calls return the generic model configured in settings, so rows stored in a direct model are never loaded into the cache. `get_perms()` then returns an empty list without querying the database, because prefetching is enabled:\n\n```python\nif key not in self._obj_perms_cache:\n    # If auto-prefetching enabled, do not hit the database\n    if guardian_settings.AUTO_PREFETCH:\n        return []\n```\n\nThis affects everything that reads through the checker, including the authentication backend, not only a single shortcut.\n\n`_init_obj_prefetch_cache()` is also generic only: it reads `content_type_id` and `object_pk`, which direct models do not have.\n\nThe existing tests do not catch this because they disable the direct models first:\n\n```python\nProjectUserObjectPermission.enabled = False\nProjectGroupObjectPermission.enabled = False\n```\n\n`docs/configuration.md` warns that the setting \"may not be compatible with non-standard deployments\", which covers this loosely, but a silent `False` is worse than a documented limitation.\n\n## Possible fix\n\nPrefetch the direct models as well. Sketch:\n\n- Add helpers that collect every installed, enabled object permission model whose manager reports `is_generic() == False`, for users and for groups.\n- Query each of them alongside the generic models in `_prefetch_cache()`.\n- Direct models have no `content_type` / `object_pk` columns, so build the cache key from the model that `content_object` points at, and look that content type up only when the model actually holds rows for the identity being checked.\n\nCost: one extra query per direct permission model that holds rows for the user or group. That needs documenting under `GUARDIAN_AUTO_PREFETCH`, and the two query count assertions in `test_core.py` have to derive their expected number from the installed direct models instead of hardcoding 1 and 2.\n\nAlternative, if the extra queries are unwanted: raise `ImproperlyConfigured` when `AUTO_PREFETCH` is enabled in a project that declares direct permission models, so the failure is loud instead of silent.\n\n## Notes\n\nFound while working on #183. That PR keeps its scope to the `has_perm` shortcut and the `add_obj_perm` / `del_obj_perm` model lookup, so this is filed separately.\n",
+    "createdAt": "2026-09-17T00:32:01Z",
+    "lastEditedAt": null,
+    "number": 1028,
+    "repository": {
+     "nameWithOwner": "django-guardian/django-guardian"
+    },
+    "title": "AUTO_PREFETCH ignores direct foreign key object permission models"
+   }
+  ]
+ },
+ "createdAt": "2026-09-22T02:17:03Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/configuration.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "guardian/core.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "guardian/testapp/tests/test_core.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "guardian/utils.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "02465ce96c187912208f75e28d3a0b17cb1aa81b",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "8adb911713f1017b2473e697adbfecbaaaa60127"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-10-13T09:06:49Z",
+ "number": 1030,
+ "repository": {
+  "nameWithOwner": "django-guardian/django-guardian"
+ },
+ "title": "Resolve permissions from direct object permission models during AUTO_…"
+}

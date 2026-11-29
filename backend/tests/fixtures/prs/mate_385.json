@@ -1,0 +1,66 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "An agent's `input_schema`, `output_schema` and `include_contents` work on the ADK runtime and are ignored on the LangGraph one (`AGENT_FRAMEWORK=langgraph`). `docs/dev/langgraph-runtime.md` lists them under \"Not supported in v1\".\n\n## Where\n\n- **ADK:** `shared/utils/agent_manager.py`, around the `input_schema` parsing. It turns the JSON schema stored in `agents_config` into a Pydantic model with `json_schema_to_pydantic_model` and passes it to `LlmAgent`. Read it first: the LangGraph side should behave the same.\n- **LangGraph:** `shared/utils/langgraph/agent_builder.py` builds each agent's node; `model_factory.py` makes the chat model.\n\n## What it should do, as on ADK\n\n- **`output_schema`:**\n  - the agent's final answer is JSON that matches the schema;\n  - with LangChain, `with_structured_output(<model>)` on the chat model, or the response format of the provider;\n  - on ADK, an agent with an output schema can't use tools; check what MATE's ADK path does and match it;\n  - the reply in the session is the JSON text, as on ADK.\n- **`input_schema`:** applies when the agent is called as a tool or sub-agent. Check what ADK does with it and match it.\n- **`include_contents: \"none\"`:** the agent sees only the current turn, not the session's history.\n\n## Hints\n\n- Start with `output_schema`. It is the one users ask about most, and it can be its own PR.\n- Test with a fake chat model, as the existing LangGraph tests in `shared/test/` do. Search for `langgraph` there.\n\n## Done when\n\n- [ ] An agent with `output_schema` answers JSON matching the schema on both runtimes.\n- [ ] `include_contents: \"none\"` hides the history on LangGraph.\n- [ ] `input_schema` behaves as on ADK.\n- [ ] Tests for each.\n- [ ] They are moved out of \"Not supported in v1\" in `docs/dev/langgraph-runtime.md`.\n",
+    "createdAt": "2026-11-16T07:20:41Z",
+    "lastEditedAt": null,
+    "number": 374,
+    "repository": {
+     "nameWithOwner": "antiv/mate"
+    },
+    "title": "LangGraph runtime: input and output schemas and include_contents"
+   }
+  ]
+ },
+ "createdAt": "2026-11-19T19:50:52Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/dev/langgraph-runtime.md"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "shared/test/test_langgraph_schemas.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "shared/utils/langgraph/agent_builder.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "shared/utils/langgraph/event_translator.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "f40b8a12bdf4245f26820a0757c3de6e0e39228f",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 384,
+        "repository": {
+         "nameWithOwner": "antiv/mate"
+        }
+       }
+      ]
+     },
+     "oid": "d64e6493ec16a3e4e4c2b438cc92ce80d802c640"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-20T19:12:28Z",
+ "number": 385,
+ "repository": {
+  "nameWithOwner": "antiv/mate"
+ },
+ "title": "feat(langgraph): support input_schema, output_schema and include_contents"
+}

@@ -1,0 +1,62 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "Add two small `<select>` filters (status: all/active/ended; channel: all/webrtc/phone) above the calls table in `web/dashboard.html`. Filter on the client side. No API change needed.",
+    "createdAt": "2026-11-06T15:51:38Z",
+    "lastEditedAt": null,
+    "number": 16,
+    "repository": {
+     "nameWithOwner": "AnjalLLL/voxwire"
+    },
+    "title": "Dashboard: filter calls by status and channel"
+   }
+  ]
+ },
+ "createdAt": "2026-11-28T06:50:40Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/dashboard.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "web/dashboard.html"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "e6832c21c645ceaa553074457c25b5f738fad9d9",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 24,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "b7e8dc3eddf57527ed3064fe58fb2d64583c55b7"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-28T17:42:55Z",
+ "number": 25,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Add status and channel filters to the dashboard calls table"
+}

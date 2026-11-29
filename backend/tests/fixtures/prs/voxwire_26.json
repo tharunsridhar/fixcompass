@@ -1,0 +1,74 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "`python/src/voxwire/cli.py` has `health` and `session`. Add `calls` (GET /api/sessions) and `usage` (GET /api/usage) with `--url` and `--api-key`, plus client methods in `client.py` and tests.",
+    "createdAt": "2026-11-06T15:51:40Z",
+    "lastEditedAt": null,
+    "number": 17,
+    "repository": {
+     "nameWithOwner": "AnjalLLL/voxwire"
+    },
+    "title": "CLI: add `voxwire calls` and `voxwire usage` commands"
+   }
+  ]
+ },
+ "createdAt": "2026-11-28T06:50:43Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "docs/python-sdk.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/README.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/cli.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/client.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/tests/test_client.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "8134ca7f1aeb9314265a61d982178cd9a16d782c",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 25,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "e6832c21c645ceaa553074457c25b5f738fad9d9"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-28T17:43:00Z",
+ "number": 26,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Add voxwire calls and voxwire usage CLI commands"
+}

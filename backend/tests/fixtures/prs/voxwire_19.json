@@ -1,0 +1,62 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "`python/src/voxwire/app.py` uses `@app.on_event(\"startup\")`, which prints a DeprecationWarning in tests. Move it to a `lifespan` context manager (https://fastapi.tiangolo.com/advanced/events/).",
+    "createdAt": "2026-11-06T15:51:33Z",
+    "lastEditedAt": null,
+    "number": 14,
+    "repository": {
+     "nameWithOwner": "AnjalLLL/voxwire"
+    },
+    "title": "Replace deprecated FastAPI on_event with a lifespan handler"
+   }
+  ]
+ },
+ "createdAt": "2026-11-07T14:49:19Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/app.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/tests/test_api.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "9ca1b85a444baec358ac46d04b8590c421e6ae0f",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 18,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "9031592fbabe296fadb41d6fb15e8e1a16c4ab5f"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-07T15:47:32Z",
+ "number": 19,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Replace deprecated on_event startup hook with a lifespan handler"
+}

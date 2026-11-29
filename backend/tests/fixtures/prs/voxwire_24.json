@@ -1,0 +1,74 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "When a caller talks over the AI on a phone call, audio already sent to Twilio keeps playing. Send `{\"event\": \"clear\", \"streamSid\": ...}` on the media stream when the provider reports an interruption.\n\nWhere: `python/src/voxwire/services/twilio_bridge.py` (see the `shortcut:` comment), and the provider clients that detect barge-in (`gemini_client.py` `interrupted`, `openai_client.py` `speech_started`).\nTest: extend `tests/test_phase3.py`.",
+    "createdAt": "2026-11-06T15:51:28Z",
+    "lastEditedAt": null,
+    "number": 12,
+    "repository": {
+     "nameWithOwner": "AnjalLLL/voxwire"
+    },
+    "title": "Phone calls: clear Twilio's audio buffer when the caller interrupts"
+   }
+  ]
+ },
+ "createdAt": "2026-11-28T06:50:36Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/services/audio_pipeline.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/services/gemini_client.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/services/openai_client.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/services/twilio_bridge.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/tests/test_phase3.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "b7e8dc3eddf57527ed3064fe58fb2d64583c55b7",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 19,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "9ca1b85a444baec358ac46d04b8590c421e6ae0f"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-28T17:42:50Z",
+ "number": 24,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Send a Twilio clear event when the caller interrupts the AI"
+}

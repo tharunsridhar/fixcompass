@@ -1,0 +1,51 @@
+{
+ "closingIssuesReferences": {
+  "nodes": []
+ },
+ "createdAt": "2026-11-28T18:02:00Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "CHANGELOG.md"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/src/voxwire/api/signaling.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "python/tests/test_api.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "0f59d4275585c82d13a91d92ce5ef0674f7cea32",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 26,
+        "repository": {
+         "nameWithOwner": "AnjalLLL/voxwire"
+        }
+       }
+      ]
+     },
+     "oid": "8134ca7f1aeb9314265a61d982178cd9a16d782c"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-29T07:01:12Z",
+ "number": 28,
+ "repository": {
+  "nameWithOwner": "AnjalLLL/voxwire"
+ },
+ "title": "Skip the SFU EndSession call when the SFU never came up"
+}

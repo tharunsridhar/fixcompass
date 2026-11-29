@@ -1,0 +1,47 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Goal\n\nAdd focused tests for the repository's least-privilege MCP boundary.\n\n## Suggested cases\n\n- allowed read-only operation\n- denied consequential operation\n- unknown tool\n- unauthorized capability\n\n## Acceptance criteria\n\n- Tests are deterministic.\n- Expected allow/deny behavior is explicit.\n- Existing tests remain green.\n- No real external MCP target is contacted.",
+    "createdAt": "2026-09-23T11:42:31Z",
+    "lastEditedAt": null,
+    "number": 18,
+    "repository": {
+     "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+    },
+    "title": "[Good First Issue] Add MCP least-privilege regression tests"
+   }
+  ]
+ },
+ "createdAt": "2026-09-24T08:12:28Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "ADDED",
+    "path": "tests/test_mcp_least_privilege.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "e0d6c7391b24e2e36255bad291db73848ea32bc4",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": []
+     },
+     "oid": "3f16afecd0125d14a1dae66a203d5d8bba3997b8"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-09-24T10:44:06Z",
+ "number": 23,
+ "repository": {
+  "nameWithOwner": "Ayorinha/ayorai-vision-intelligence"
+ },
+ "title": "test: add MCP least-privilege regression tests"
+}

@@ -1,0 +1,74 @@
+{
+ "closingIssuesReferences": {
+  "nodes": [
+   {
+    "body": "## Objective\n\n`last_n_commits=N` must mean \"the last N commits\", not \"N first-parent hops\".\n\n## Context\n\nFound in a read-only audit of the MCP surface on 2026-11-11. `last_n_commits` is converted to the range string `HEAD~N..HEAD`. `~N` walks first parents, so any merge commit makes `~N` cover more than N commits. Past the first-parent depth, git fails and the raw stderr is surfaced as a `ValueError`.\n\nThis repository: 1357 commits reachable from `HEAD`, 1059 first-parent depth, 70 merge commits. `HEAD~1058` is the root commit `b876a2cd`; `HEAD~1059` does not exist. So 298 commits are unreachable through this parameter.\n\nReproduction:\n\n```\nsearch(type=\"semantic\", query=\"any\", last_n_commits=1400)\n```\n\nObserved:\n\n```\nValueError: git diff failed: fatal: bad revision 'HEAD~1400..HEAD'\n```\n\n## Requirements\n\n1. Resolve `N` to a real commit count before building the diff range, for example `git rev-list --first-parent --max-count=N HEAD` and diff from the resulting object ID to `HEAD`.\n2. If `N` covers all history, diff the repository's empty tree against `HEAD` so the root commit is included. Reuse `_empty_tree_oid()`; do not hardcode a SHA-1 tree.\n3. If `N` exceeds the reachable history, clamp to full history and emit one visible warning naming both values.\n4. An out-of-range or invalid range must produce an error that names the parameter, the reachable depth, and the first-parent semantics. Raw `fatal:` text alone is not acceptable.\n5. Keep the range diff in a single git invocation on the success path.\n6. Preserve the commit-range validation rules (`_validate_commit_range`).\n\n## Acceptance criteria\n\n- [ ] `last_n_commits=1400` on this repository returns results for full history, exit 0, with one warning.\n- [ ] `last_n_commits=5` still produces `HEAD~5..HEAD`-equivalent content (assert on the resolved range in tests).\n- [ ] A root-commit-only range still diffs against the repository's empty tree in SHA-256 repositories.\n- [ ] The tool description and CLI help state the first-parent semantics and the effective limit.\n- [ ] `uv run pytest tests/unit/test_git_diff_runner.py tests/integration/test_deep_research_with_diff.py tests/unit/test_search_cli_contract.py -q` is green.\n\n## Implementation anchors\n\n- Conversion: `chunkhound/mcp_server/tools.py:576-594` (single site; `:593` builds the string).\n- Callers: `tools.py:737`, `tools.py:851`.\n- Range execution and error wrapping: `chunkhound/core/git_diff/runner.py:158-249`, especially `:168-175` and `:249`.\n- Empty-tree helper: `runner.py:82-124`; single-commit retry gate: `runner.py:42`.\n- Validation: `runner.py:49-56`.\n\n## Boundaries\n\n- **Always:** keep the diff to one git invocation on the success path; run the tests above.\n- **Ask first:** changing the MCP tool parameter list or adding a config knob.\n- **Never:** modify `README.md` or `AGENTS.md` in this change; commit without explicit approval.\n\n## Out of scope\n\nChanging `commit_range` / `commit_hash` semantics. Docs outside the tool descriptions.\n\nRelated: none\n",
+    "createdAt": "2026-11-11T12:27:17Z",
+    "lastEditedAt": null,
+    "number": 512,
+    "repository": {
+     "nameWithOwner": "chunkhound/chunkhound"
+    },
+    "title": "fix(search): make last_n_commits mean N commits, not N first-parents"
+   }
+  ]
+ },
+ "createdAt": "2026-11-15T12:43:03Z",
+ "files": {
+  "nodes": [
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/api/cli/parsers/common_arguments.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/core/git_diff/__init__.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/core/git_diff/runner.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "chunkhound/mcp_server/tools.py"
+   },
+   {
+    "changeType": "MODIFIED",
+    "path": "tests/integration/test_deep_research_with_diff.py"
+   },
+   {
+    "changeType": "ADDED",
+    "path": "tests/unit/test_last_n_commits_range.py"
+   }
+  ],
+  "pageInfo": {
+   "hasNextPage": false
+  }
+ },
+ "mergeCommit": {
+  "oid": "d9ba078b1b2da2ff7d94f4861f3f13b7132de57b",
+  "parents": {
+   "nodes": [
+    {
+     "associatedPullRequests": {
+      "nodes": [
+       {
+        "number": 528,
+        "repository": {
+         "nameWithOwner": "chunkhound/chunkhound"
+        }
+       }
+      ]
+     },
+     "oid": "fd3e13e300a260984ef958d1dddba8e4487100b0"
+    }
+   ]
+  }
+ },
+ "mergedAt": "2026-11-18T09:47:21Z",
+ "number": 530,
+ "repository": {
+  "nameWithOwner": "chunkhound/chunkhound"
+ },
+ "title": "fix(search): make last_n_commits mean N commits, not N first-parents"
+}
