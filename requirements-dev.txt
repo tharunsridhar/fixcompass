@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest-cov==7.1.0
+hypothesis==6.170.24
+ruff==0.17.6
+mypy==2.4.1
+pip-audit==2.10.1
