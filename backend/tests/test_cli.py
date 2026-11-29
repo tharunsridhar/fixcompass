@@ -33,7 +33,21 @@ def saved(run_id):
     return sorted(path.name for path in (config.RUNS_DIR / run_id).glob("*.json"))
 
 
-@pytest.mark.parametrize("command", [[], ["fetch"], ["filter"], ["eval"], ["compare"]])
+@pytest.mark.parametrize(
+    "command",
+    [
+        [],
+        ["fetch"],
+        ["filter"],
+        ["eval"],
+        ["compare"],
+        ["setup"],
+        ["doctor"],
+        ["usage"],
+        ["providers"],
+        ["models"],
+    ],
+)
 def test_cli_01_help(command):
     with pytest.raises(SystemExit) as stop:
         cli.main([*command, "--help"])

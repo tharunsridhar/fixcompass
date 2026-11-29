@@ -7,6 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import config
+import setup_wizard
+import usage
+from agent.providers import registry
+from agent.providers.base import ProviderError
 from eval import keyword, report, runner, runs
 from importer import filters, github
 from schema import Case
@@ -78,6 +82,40 @@ def run_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_providers(args: argparse.Namespace) -> int:
+    for name, status in registry.key_status(config.load()):
+        say(f"{name:<12}{status}")
+    return 0
+
+
+def run_models(args: argparse.Namespace) -> int:
+    selection = registry.select(config.load(), args.provider, need_model=False)
+    for name in registry.create(selection).list_models():
+        say(name)
+    return 0
+
+
+def run_setup(args: argparse.Namespace) -> int:
+    settings = config.load()
+    setup_wizard.run_setup(settings.env_file, say=say)
+    config.load.cache_clear()
+    return 0 if setup_wizard.doctor(config.load(), say=say) else 1
+
+
+def run_doctor(args: argparse.Namespace) -> int:
+    return 0 if setup_wizard.doctor(config.load(), args.provider, args.model, say=say) else 1
+
+
+def run_usage(args: argparse.Namespace) -> int:
+    say(usage.table(config.USAGE_FILE, config.load()))
+    return 0
+
+
+def model_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--provider", help="model provider; see: python -m cli providers")
+    parser.add_argument("--model", help="model name")
+
+
 def positive(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -111,6 +149,16 @@ def build_parser() -> argparse.ArgumentParser:
     comparing.add_argument("run_a", metavar="RUN_A")
     comparing.add_argument("run_b", metavar="RUN_B")
     comparing.set_defaults(run=run_compare)
+
+    commands.add_parser("setup", help="choose a provider, key and model").set_defaults(run=run_setup)
+    checking = commands.add_parser("doctor", help="check that your setup works")
+    model_options(checking)
+    checking.set_defaults(run=run_doctor)
+    commands.add_parser("usage", help="show what you have used today").set_defaults(run=run_usage)
+    commands.add_parser("providers", help="show which providers have a key").set_defaults(run=run_providers)
+    listing = commands.add_parser("models", help="list the models your provider offers")
+    listing.add_argument("--provider")
+    listing.set_defaults(run=run_models)
     return parser
 
 
@@ -118,7 +166,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.run(args)
-    except (config.ConfigError, github.GitHubError, ValueError, OSError) as error:
+    except (config.ConfigError, github.GitHubError, ProviderError, ValueError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
