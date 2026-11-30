@@ -16,29 +16,22 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 - The video starts the run with a small helper script, not part of this repository, that reads the issue without a GitHub token. The usual command is [`locate`](#name-files-for-an-open-issue)
 - The 5 files are suggestions with no fix to score against. A manual check of the code found 2 likely right, 1 useful for reference only and 2 likely wrong
 
+![Five files suggested for the open django-guardian issue 1072](docs/images/open-issue.png)
+
+<details>
+<summary>Step by step log of this run</summary>
+
+![Tool calls, token counts and waits during the run](docs/images/agent-progress.png)
+
+</details>
+
 ## Example run
 `openai/gpt-oss-120b` on Groq, 2026-11-29, [django-guardian pull request 1030](https://github.com/django-guardian/django-guardian/pull/1030). The agent saw the issue and the code before the fix.
 
-```
-django-guardian/django-guardian  issue #1028
-groq / openai/gpt-oss-120b   steps 12/12   tokens 31,915   205s
-
- #  file
- 1  guardian/core.py
- 2  guardian/utils.py
- 3  guardian/conf/settings.py
- 4  docs/configuration.md
- 5  guardian/testapp/tests/test_core.py
-
-Check against the real fix (counted)
- found   guardian/core.py
- found   guardian/utils.py
- recall@5  1.00
-```
+![Five files named for django-guardian issue 1028, both changed files found](docs/images/example-run.png)
 
 - This is one case, picked for the demo. It is not a measure of accuracy
 - It succeeded after two problems found in earlier runs were fixed
-- The reasons the tool gives for each file are left out here
 
 ## How it works
 - Collects merged pull requests that close one issue
@@ -83,6 +76,10 @@ docker run --rm --env-file .env fixcompass doctor
 - Add your keys to `.env` before the last command
 - Or skip the build and use the published image: `docker pull ghcr.io/tharunsridhar/fixcompass:v0.1.0`
 - Pushing a version tag creates a GitHub release and publishes the image to GitHub's container registry
+
+## Commands
+
+![List of FixCompass commands](docs/images/commands.png)
 
 ## Set up
 
@@ -148,6 +145,10 @@ python -m cli eval --method agent --split validate --rules 1 --run-id ruled
 - `--rules all` applies every proposed rule. `rollback --to 1` restores an older rule set
 - `python -m cli usage` shows what you have used today
 
+![Counts from the filter and split commands on amd/gaia](docs/images/filter-split.png)
+
+![Requests and tokens used in one day, by model](docs/images/usage.png)
+
 ## Results
 Keyword ranking (BM25), which uses no model. Repository `amd/gaia`, measured on 2026-11-29.
 
@@ -171,6 +172,10 @@ The 5 oldest `amd/gaia` cases, measured on 2026-11-30.
 
 - The agent submitted an answer on 5 of 5 cases and found at least one changed file on 2
 - Five cases are far too few to say which method is better
+
+![Evaluation summaries for keyword search and the agent](docs/images/results.png)
+
+![Compare command showing 2 cases gained and none lost](docs/images/compare.png)
 
 ## Safety
 - The tools read one old commit only and never run code from a repository
