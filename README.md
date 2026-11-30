@@ -62,6 +62,19 @@ $env:PYTHONPATH = "backend"
 - Run all commands from the project folder
 - On Windows, clone into a folder with a short path, or `pip install` can fail on a long file name
 
+## Run with Docker
+Needs only Docker. Keys are passed in when it runs and are never built into the image.
+
+```powershell
+docker build -t fixcompass .
+docker run --rm fixcompass --help
+Copy-Item .env.example .env
+docker run --rm --env-file .env fixcompass doctor
+```
+
+- Add your keys to `.env` before the last command
+- Pushing a version tag creates a GitHub release and publishes the image to GitHub's container registry
+
 ## Set up
 
 ```powershell
@@ -138,6 +151,17 @@ Keyword ranking (BM25), which uses no model. Repository `amd/gaia`, measured on 
 - From 1 May to 15 November 2026, 395 pull requests passed the filters
 - There is no agent score over many cases, and no rule results yet
 - Three `amd/gaia` runs with `qwen/qwen3.8-27b` on an earlier version of the agent ended at the step limit with no answer
+
+### Agent and keyword search on the same 5 cases
+The 5 oldest `amd/gaia` cases, measured on 2026-11-30.
+
+| Method | Recall at 5 |
+|---|---|
+| Agent, `openai/gpt-oss-120b` on Groq | 0.09 |
+| Keyword search (BM25) | 0.00 |
+
+- The agent submitted an answer on 5 of 5 cases and found at least one changed file on 2
+- Five cases are far too few to say which method is better
 
 ## Safety
 - The tools read one old commit only and never run code from a repository
