@@ -210,3 +210,14 @@ def test_other_names_for_line_numbers_are_understood(tiny_repo, names):
 def test_an_unknown_argument_is_reported_not_ignored(tiny_repo, name, arguments):
     with pytest.raises(tools.ToolError, match="does not take"):
         run(tiny_repo, name, **arguments)
+
+
+@pytest.mark.parametrize("path", [" src/store.py", "src/store.py ", "	src/store.py"])
+def test_spaces_around_a_path_are_ignored(tiny_repo, path):
+    assert "save_history" in tools.read_file(str(tiny_repo.path), tiny_repo.old, path)
+
+
+@pytest.mark.parametrize("path", [" /etc/passwd", " ../secret", " --output=x", " C:secret "])
+def test_spaces_do_not_hide_an_unsafe_path(tiny_repo, path):
+    with pytest.raises(tools.UnsafeInput):
+        tools.read_file(str(tiny_repo.path), tiny_repo.old, path)

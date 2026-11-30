@@ -42,6 +42,7 @@ def check_path(path: str) -> str:
     """Return the path as git writes it, refusing anything that could leave the repository."""
     if not isinstance(path, str):
         raise ToolError("A path must be text.")
+    path = path.strip(" \t\r\n")  # models sometimes add a space, which wasted a step once
     if (
         "\0" in path
         or path.startswith("-")
