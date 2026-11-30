@@ -73,6 +73,7 @@ docker run --rm --env-file .env fixcompass doctor
 ```
 
 - Add your keys to `.env` before the last command
+- Or skip the build and use the published image: `docker pull ghcr.io/tharunsridhar/fixcompass:v0.1.0`
 - Pushing a version tag creates a GitHub release and publishes the image to GitHub's container registry
 
 ## Set up
