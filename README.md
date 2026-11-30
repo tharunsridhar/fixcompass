@@ -8,6 +8,14 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 - Only a few runs with a real model so far, so there is no agent score yet
 - The keyword baseline has been measured, see [Results](#results)
 
+## Demo
+[Watch the demo video](https://github.com/tharunsridhar/fixcompass/releases/download/v0.1.0/fixcompass-open-issue.mp4) (MP4, under 2 minutes, from the `v0.1.0` release).
+
+- A live run on 2026-11-30 on [django-guardian issue 1072](https://github.com/django-guardian/django-guardian/issues/1072), open and unfixed at the time
+- `qwen/qwen3.8-27b` on Groq. Parts of the video are sped up, including the waits for the free plan's limits
+- The video starts the run with a small helper script, not part of this repository, that reads the issue without a GitHub token. The usual command is [`locate`](#name-files-for-an-open-issue)
+- The 5 files are suggestions with no fix to score against. A manual check of the code found 2 likely right, 1 useful for reference only and 2 likely wrong
+
 ## Example run
 `openai/gpt-oss-120b` on Groq, 2026-11-29, [django-guardian pull request 1030](https://github.com/django-guardian/django-guardian/pull/1030). The agent saw the issue and the code before the fix.
 
