@@ -140,6 +140,7 @@ python -m cli eval --method agent --split validate --rules 1 --run-id ruled
 - Fetch month by month, using ranges that have ended (UTC). One search returns at most 1,000 pull requests
 - `split` takes the oldest 300 cases: 150 to learn, 75 to validate, 75 to test
 - Agent runs show the expected usage and ask before starting. `--yes` skips the question
+- When an agent `eval` finishes, it also runs keyword search (BM25) on the same scored cases and shows the [score against it](#score-against-bm25)
 - A run stopped by a limit or Ctrl+C continues with the same `--run-id`
 - With `--wait`, `eval` and `learn` pause at a usage limit and continue by themselves. Your computer must stay on
 - `--rules all` applies every proposed rule. `rollback --to 1` restores an older rule set
@@ -171,11 +172,27 @@ The 5 oldest `amd/gaia` cases, measured on 2026-11-30.
 | Keyword search (BM25) | 0.00 |
 
 - The agent submitted an answer on 5 of 5 cases and found at least one changed file on 2
+- Score against BM25: +0.09, with 2 cases better, 0 worse and 3 the same
 - Five cases are far too few to say which method is better
 
 ![Evaluation summaries for keyword search and the agent](docs/images/results.png)
 
 ![Compare command showing 2 cases gained and none lost](docs/images/compare.png)
+
+### Score against BM25
+An agent `eval` prints this after its summary. For the 5 cases above:
+
+```text
+Against keyword search (BM25) on the same cases: 5
+recall@5   agent: 0.09   bm25: 0.00   difference: +0.09
+cases      better: 2   worse: 0   same: 3
+```
+
+- Difference is the agent's recall at 5 minus BM25's. Above zero means the agent found more of the changed files
+- Better, worse and same count cases by their own recall at 5
+- Only cases the run was scored on are compared, so a case that ended in a provider error is left out of both
+- No model is called for BM25. The score is also saved in the run's `summary.json` as `against_bm25`
+- To add it to an older run, repeat its `eval` command with the same `--run-id`. Saved cases are not run again
 
 ## Safety
 - The tools read one old commit only and never run code from a repository

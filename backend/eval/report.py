@@ -32,3 +32,28 @@ def compare(first: Mapping[str, float], second: Mapping[str, float]) -> Comparis
         average_a=sum(first.values()) / len(first),
         average_b=sum(second.values()) / len(second),
     )
+
+
+def against_keywords(method: Mapping[str, float], keywords: Mapping[str, float]) -> dict[str, float]:
+    """The score of a run measured against keyword search (BM25) on the same cases."""
+    result = compare(keywords, method)
+    better, worse = len(result.gained), len(result.lost)
+    return {
+        "cases": result.cases,
+        "recall_at_5": result.average_b,
+        "bm25_recall_at_5": result.average_a,
+        "difference": result.average_b - result.average_a,
+        "better": better,
+        "worse": worse,
+        "same": result.cases - better - worse,
+    }
+
+
+def against_keywords_text(method: str, score: Mapping[str, float]) -> str:
+    lines = (
+        f"Against keyword search (BM25) on the same cases: {score['cases']}",
+        f"recall@5   {method}: {score['recall_at_5']:.2f}   bm25: {score['bm25_recall_at_5']:.2f}"
+        f"   difference: {score['difference']:+.2f}",
+        f"cases      better: {score['better']}   worse: {score['worse']}   same: {score['same']}",
+    )
+    return "\n".join(lines)

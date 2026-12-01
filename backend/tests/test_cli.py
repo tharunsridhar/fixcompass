@@ -4,6 +4,8 @@ from pathlib import Path
 import cli
 import config
 import pytest
+from agent.providers import registry
+from agent.providers.fake import FakeProvider, calls
 from eval import runner, runs
 from importer.filters import write_jsonl
 from schema import Case
@@ -87,6 +89,32 @@ def test_cli_05_a_rerun_skips_finished_cases(project, capsys):
     cli.main(["eval", "--method", "bm25", "--limit", "1", "--run-id", "again"])
     cli.main(["eval", "--method", "bm25", "--limit", "2", "--run-id", "again"])
     assert "1/2 owner/name#1 already saved" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "path, difference, better, worse", [("src/store.py", 0.0, 0, 0), ("src/view.py", -1.0, 0, 2)]
+)
+def test_an_agent_run_is_scored_against_keyword_search(
+    project, monkeypatch, capsys, path, difference, better, worse
+):
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    model = FakeProvider(
+        [calls(("submit", {"files": [{"path": path, "reason": "r"}]}), prefix=str(n)) for n in (1, 2)]
+    )
+    monkeypatch.setattr(registry, "create", lambda selection: model)
+    assert cli.main(["eval", "--method", "agent", "--limit", "2", "--run-id", "agent", "--yes"]) == 0
+    assert f"difference: {difference:+.2f}" in capsys.readouterr().out
+    summary = json.loads((config.RUNS_DIR / "agent" / "summary.json").read_text(encoding="utf-8"))
+    score = summary["against_bm25"]
+    assert (score["cases"], score["bm25_recall_at_5"], score["difference"]) == (2, 1.0, difference)
+    assert (score["better"], score["worse"], score["same"]) == (better, worse, 2 - better - worse)
+    # The keyword results are only compared. They are not saved as cases of the agent run.
+    assert saved("agent") == ["owner__name_1.json", "owner__name_2.json", "summary.json"]
+
+
+def test_a_keyword_run_is_not_scored_against_itself(project, capsys):
+    cli.main(["eval", "--method", "bm25", "--run-id", "keywords"])
+    assert "Against keyword search" not in capsys.readouterr().out
 
 
 def test_select_by_split():

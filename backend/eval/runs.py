@@ -119,13 +119,17 @@ def check_resume(results: Sequence[dict[str, Any]], settings: dict[str, Any]) ->
             raise RunError(f"This run id was used with other settings ({details}). Use a new --run-id.")
 
 
+def case_key(repo: str, number: int) -> str:
+    return f"{repo}#{number}"
+
+
 def scores(results: Sequence[dict[str, Any]]) -> dict[str, float]:
     """Recall at 5 of every counted case, by repository and pull request."""
     found = {}
     for result in results:
         checked = result.get("evaluation")
         if result["status"] != "provider_error" and checked and checked["counted_in_score"]:
-            found[f"{result['repo']}#{result['pr_number']}"] = checked["recall_at_5"]
+            found[case_key(result["repo"], result["pr_number"])] = checked["recall_at_5"]
     return found
 
 

@@ -1,6 +1,7 @@
 """The baseline: keyword ranking saved in the same format as an agent run."""
 
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,3 +40,13 @@ def predict(case: Case, repo_dir: Path, run_id: str, run_label: str = "") -> dic
         ],
         seconds=round(time.monotonic() - started, 1),
     )
+
+
+def scores(cases: Sequence[Case], repo_dir: Callable[[Case], Path]) -> dict[str, float]:
+    """Recall at 5 of keyword search on these cases, keyed like the scores of a saved run."""
+    results = []
+    for case in cases:
+        result = predict(case, repo_dir(case), "baseline")
+        runs.evaluate(result, case.answer_files, None)
+        results.append(result)
+    return runs.scores(results)

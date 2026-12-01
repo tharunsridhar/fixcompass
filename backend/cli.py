@@ -156,8 +156,27 @@ def run_eval(args: argparse.Namespace) -> int:
     except usage.LimitReached as error:
         note(f"Stopped: {error}\nFinished cases are saved. Continue with: --run-id {run_id}")
         return LIMIT_EXIT
-    say(f"\n{runs.summary_table(summary)}\n\nSaved in {folder}")
+    say(f"\n{runs.summary_table(summary)}")
+    if args.method != "bm25":
+        score_against_keywords(cases, folder, summary)
+    say(f"\nSaved in {folder}")
     return 0
+
+
+def score_against_keywords(cases: Sequence[Case], folder: Path, summary: dict[str, Any]) -> None:
+    """Run keyword search on the cases this run was scored on, then show and save the difference."""
+    paths = (runs.result_path(folder, case.repo, case.pr_no) for case in cases)
+    scored = runs.scores([result for path in paths if (result := runs.read_result(path))])
+    if not scored:
+        return
+    note("Running keyword search (BM25) on the same cases. No model is used.")
+    keywords = keyword.scores(
+        [case for case in cases if runs.case_key(case.repo, case.pr_no) in scored],
+        lambda case: repo_dir_for(case.repo, case.base_sha, say),
+    )
+    score = report.against_keywords(scored, keywords)
+    say(f"\n{report.against_keywords_text(summary['method'], score)}")
+    runs.write_json(folder / runs.SUMMARY_NAME, {**summary, "against_bm25": score})
 
 
 def run_one(
