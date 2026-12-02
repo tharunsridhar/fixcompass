@@ -173,19 +173,25 @@ def run(
     issue: str,
     *,
     rules: Sequence[Rule] = (),
+    candidates: Sequence[str] = (),
     max_steps: int = MAX_STEPS,
     on_step: Callable[[int, str, Outcome], None] = lambda number, tool, outcome: None,
 ) -> Outcome:
-    """Find the files for one issue. Limits and fatal model errors are raised to the caller."""
+    """Find the files for one issue. Limits and fatal model errors are raised to the caller.
+
+    candidates are files to start from, listed after the issue.
+    """
     tools.check_sha(sha)
     system = prompts.system_prompt(max_steps, rules)
+    issue = prompts.with_candidates(issue, candidates)
     history: list[dict[str, Any]] = [{"role": "user", "content": issue}]
     outcome = Outcome()
     newest = len(history)  # the results from here on are never trimmed
     refused_submit = False
     scale = 1.0  # real tokens for each estimated token, learned from the replies
     notes: dict[int, str] = {}  # position in the history -> what that result showed
-    seen: dict[str, int] = {}  # file -> 0 if read, 1 if found by a search, 2 if only listed
+    # file -> 0 if read, 1 if found by a search or given at the start, 2 if only listed
+    seen: dict[str, int] = dict.fromkeys(candidates, 1)
 
     for number in range(1, max_steps + 1):
         # On the last two steps only submit is offered, so one refused reply still leaves a try.

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.prompts import issue_text
+from importer.filters import is_answer
 from schema import Case
 
 from eval import bm25, runs
@@ -17,13 +18,16 @@ SETTINGS: dict[str, Any] = {
     "prompt_version": None,
     "rule_set_version": 0,
     "tool_mode": None,
+    # Change it whenever the ranking changes. 2: files that never count as answers are left out.
+    "baseline_version": 2,
 }
 
 
 def predict(case: Case, repo_dir: Path, run_id: str, run_label: str = "") -> dict[str, Any]:
     started = time.monotonic()
     text, truncated = issue_text(case.title, case.body)
-    files = bm25.rank_files(repo_dir, case.base_sha, text)
+    # Ranked among the files that can count, so no place is spent on one that cannot.
+    files = bm25.rank_files(repo_dir, case.base_sha, text, keep=is_answer)
     return runs.new_result(
         **SETTINGS,
         run_id=run_id,

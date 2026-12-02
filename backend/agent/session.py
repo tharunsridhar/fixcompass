@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import config
-from eval import runs
+from eval import bm25, runs
+from importer.filters import is_answer
 from learner.gate import matches
 from schema import Rule
 from usage import Tracker
@@ -90,7 +91,17 @@ class AgentSession:
             tokens = outcome.usage["input_tokens"] + outcome.usage["output_tokens"]
             self.report(self.tracker.step_line(name, f"step {number}/{loop.MAX_STEPS}", tool, tokens))
 
-        outcome = loop.run(self.llm, str(repo_dir), base_sha, text, rules=applied, on_step=on_step)
+        # The same ranking as the keyword baseline, taken further down the list.
+        candidates = bm25.rank_files(repo_dir, base_sha, text, k=prompts.CANDIDATES, keep=is_answer)
+        outcome = loop.run(
+            self.llm,
+            str(repo_dir),
+            base_sha,
+            text,
+            rules=applied,
+            candidates=candidates,
+            on_step=on_step,
+        )
         return runs.new_result(
             **self.settings,
             run_id=self.run_id,

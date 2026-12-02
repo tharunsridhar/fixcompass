@@ -6,7 +6,8 @@ from agent.llm import LLM, FatalError, RequestTooLarge
 from agent.providers import registry
 from agent.providers.base import REFUSED, ProviderError, Reply, ToolCall
 from agent.providers.fake import FakeProvider, calls, says
-from eval import runs
+from eval import bm25, runs
+from importer import filters
 from schema import Rule
 
 GOOD = {"files": [{"path": "src/store.py", "reason": "Saves the history"}]}
@@ -188,12 +189,41 @@ def test_lp_09_only_matching_rules_are_sent(monkeypatch, tiny_repo):
     assert result["rules_applied"] == ["r1"]
 
 
+@pytest.mark.parametrize("text", [prompts.system_prompt(12), prompts.final_system()])
+def test_the_model_is_told_to_leave_out_files_that_never_count(text):
+    assert prompts.LEAVE_OUT in text
+
+
 def test_lp_11_a_long_issue_is_cut(monkeypatch, tiny_repo):
     made, provider = agent(monkeypatch, [submit()])
     result = predict(made, tiny_repo, body="x" * 9_000)
     sent = provider.requests[0]["history"][0]["content"]
     assert result["issue_truncated"] and "[issue text cut here]" in sent
-    assert sent == prompts.issue_text("History lost", "x" * 9_000)[0]
+    assert sent.startswith(prompts.issue_text("History lost", "x" * 9_000)[0])
+
+
+def test_the_agent_starts_with_the_keyword_ranking(monkeypatch, tiny_repo):
+    made, provider = agent(monkeypatch, [submit()])
+    predict(made, tiny_repo)
+    text = prompts.issue_text("History lost", "after refresh")[0]
+    ranked = bm25.rank_files(
+        tiny_repo.path, tiny_repo.old, text, k=prompts.CANDIDATES, keep=filters.is_answer
+    )
+    assert ranked and all(filters.is_answer(path) for path in ranked)
+    assert provider.requests[0]["history"][0]["content"] == prompts.with_candidates(text, ranked)
+
+
+def test_the_files_given_at_the_start_are_still_there_for_the_last_steps(tiny_repo, tmp_path):
+    replies = [says("thinking")] * 10 + [submit()]
+    outcome, provider = run(tiny_repo, tmp_path, replies, candidates=["src/store.py"])
+    assert outcome.status == "submitted"
+    asked = provider.requests[10]["history"][0]["content"]
+    assert "best first:\nsrc/store.py" in asked
+    assert "Files you saw, those you read first:\nsrc/store.py" in asked
+
+
+def test_without_candidates_the_first_message_is_only_the_issue():
+    assert prompts.with_candidates("History lost", []) == "History lost"
 
 
 def test_out_01_a_saved_result_has_every_field(monkeypatch, tiny_repo):

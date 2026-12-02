@@ -117,6 +117,17 @@ def test_a_keyword_run_is_not_scored_against_itself(project, capsys):
     assert "Against keyword search" not in capsys.readouterr().out
 
 
+def test_a_keyword_run_saved_by_the_older_ranking_is_not_continued(project, capsys):
+    command = ["eval", "--method", "bm25", "--limit", "1", "--run-id", "older"]
+    cli.main(command)
+    path = config.RUNS_DIR / "older" / "owner__name_1.json"
+    result = json.loads(path.read_text(encoding="utf-8"))
+    del result["baseline_version"]
+    runs.write_json(path, result)
+    assert cli.main(command) == 1
+    assert "baseline_version" in capsys.readouterr().err
+
+
 def test_select_by_split():
     cases = [case(1, split="learn"), case(2, split="test"), case(3, split="test")]
     assert [item.pr_no for item in runner.select_cases(cases, "test", 1)] == [2]

@@ -23,7 +23,8 @@ REASONS = (
 )
 
 
-def _is_answer(path: str) -> bool:
+def is_answer(path: str) -> bool:
+    """Whether a file can count as an answer. Tests, documents, lock files and built files never do."""
     *folders, name = path.split("/")
     return not (
         DROPPED_FOLDERS.intersection(folders)
@@ -38,7 +39,7 @@ def _is_answer(path: str) -> bool:
 def answer_files(pr: dict[str, Any]) -> list[str]:
     """The files a good prediction should name: modified, and not tests, documents or built files."""
     nodes = (pr.get("files") or {}).get("nodes") or []
-    return [node["path"] for node in nodes if node["changeType"] == "MODIFIED" and _is_answer(node["path"])]
+    return [node["path"] for node in nodes if node["changeType"] == "MODIFIED" and is_answer(node["path"])]
 
 
 def issue_of(pr: dict[str, Any]) -> dict[str, Any] | None:

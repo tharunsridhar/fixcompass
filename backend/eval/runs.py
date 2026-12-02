@@ -13,7 +13,15 @@ SCHEMA_VERSION = 1
 STATUSES = ("submitted", "step_limit", "invalid_submit", "refused", "provider_error")
 SUMMARY_NAME = "summary.json"
 # A run may only be continued with the same values for these.
-SAME_ON_RESUME = ("method", "provider", "model", "prompt_version", "rule_set_version", "tool_mode")
+SAME_ON_RESUME = (
+    "method",
+    "provider",
+    "model",
+    "prompt_version",
+    "rule_set_version",
+    "tool_mode",
+    "baseline_version",
+)
 
 
 class RunError(ValueError):
@@ -55,6 +63,7 @@ def new_result(**values: Any) -> dict[str, Any]:
         "rules_applied": [],
         "steps": [],
         "tool_mode": None,
+        "baseline_version": None,
         "answered_by": [],
         "issue_truncated": False,
         "usage": {"requests": 0, "input_tokens": 0, "output_tokens": 0, "cached_replies": 0},

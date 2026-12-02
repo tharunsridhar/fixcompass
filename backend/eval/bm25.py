@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import subprocess
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from functools import lru_cache
@@ -99,9 +100,15 @@ def build_index(repo_dir: str, sha: str, cache_dir: Path) -> Index:
 
 
 def rank_files(
-    repo_dir: str | Path, sha: str, query: str, k: int = 5, *, cache_dir: Path | None = None
+    repo_dir: str | Path,
+    sha: str,
+    query: str,
+    k: int = 5,
+    *,
+    cache_dir: Path | None = None,
+    keep: Callable[[str], bool] | None = None,
 ) -> list[str]:
-    """The k files of commit sha that match the query best, best first."""
+    """The k files of commit sha that match the query best, best first. keep limits which may be named."""
     index = build_index(str(repo_dir), sha, Path(cache_dir or config.CACHE_DIR).resolve())
     wanted = tokenize(query)
     if index.model is None or not wanted:
@@ -110,7 +117,7 @@ def rank_files(
     distinct = set(wanted)
     # In a very small repository BM25 can score every file zero, so shared words break ties.
     order = sorted(
-        range(len(index.paths)),
+        (i for i, path in enumerate(index.paths) if keep is None or keep(path)),
         key=lambda i: (-scores[i], -len(distinct & index.words[i]), index.paths[i]),
     )
     return [index.paths[i] for i in order[:k]]

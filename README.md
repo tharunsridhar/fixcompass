@@ -7,6 +7,7 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 - Every command is built and tested with a fake model and saved replies
 - Only a few runs with a real model so far, so there is no agent score yet
 - The keyword baseline has been measured, see [Results](#results)
+- The agent has not been shown to beat the keyword baseline
 
 ## Demo
 [Watch the demo video](https://github.com/tharunsridhar/fixcompass/releases/download/v0.1.0/fixcompass-open-issue.mp4) (MP4, under 2 minutes, from the `v0.1.0` release).
@@ -38,6 +39,7 @@ A command line tool that reads a GitHub issue and names up to 5 files most likel
 - Filters them into clean test cases, and counts why the others are dropped
 - Gives the agent the code as it was before the fix, through read-only tools
 - Scores the files it names against the files the fix changed
+- Never counts test files, documents, lock files or built files as answers, and tells the agent not to name them
 - Proposes a rule from a miss, and keeps it only if it helps on other cases
 
 ## Requirements
@@ -151,48 +153,52 @@ python -m cli eval --method agent --split validate --rules 1 --run-id ruled
 ![Requests and tokens used in one day, by model](docs/images/usage.png)
 
 ## Results
-Keyword ranking (BM25), which uses no model. Repository `amd/gaia`, measured on 2026-11-29.
+Keyword ranking (BM25), which uses no model. Repository `amd/gaia`, measured on 2026-12-01.
 
 | Cases | Merged | Recall at 5 | All files found |
 |---|---|---|---|
-| Oldest 30 | 1 May to 4 June 2026 | 0.10 | 0.07 |
-| 75 validate | 6 October to 1 November 2026 | 0.15 | 0.12 |
+| Oldest 30 | 1 May to 4 June 2026 | 0.37 | 0.27 |
+| 75 validate | 6 October to 1 November 2026 | 0.31 | 0.23 |
 
 - Recall at 5 is the share of changed files found among the 5 named
+- BM25 ranks only files that can count as answers, so no tests, documents, lock files or built files
+- Figures published before this change (0.10 and 0.15) let BM25 name those files, so they were too low
 - From 1 May to 15 November 2026, 395 pull requests passed the filters
 - There is no agent score over many cases, and no rule results yet
 - Three `amd/gaia` runs with `qwen/qwen3.8-27b` on an earlier version of the agent ended at the step limit with no answer
 
 ### Agent and keyword search on the same 5 cases
-The 5 oldest `amd/gaia` cases, measured on 2026-11-30.
+The 5 oldest `amd/gaia` cases. The agent is `openai/gpt-oss-120b` on Groq, run once before and once after it was told not to name test files, documents, lock files or built files.
 
-| Method | Recall at 5 |
-|---|---|
-| Agent, `openai/gpt-oss-120b` on Groq | 0.09 |
-| Keyword search (BM25) | 0.00 |
+| Method | Measured | Recall at 5 | Changed files found | Against BM25: better, worse, same |
+|---|---|---|---|---|
+| Agent, earlier instructions | 2026-11-30 | 0.09 | 2 of 17 | 0, 2, 3 |
+| Agent, current instructions | 2026-12-01 | 0.27 | 5 of 17 | 2, 1, 2 |
+| Keyword search (BM25) | 2026-12-01 | 0.26 | 4 of 17 | |
 
-- The agent submitted an answer on 5 of 5 cases and found at least one changed file on 2
-- Score against BM25: +0.09, with 2 cases better, 0 worse and 3 the same
+- With the current instructions the agent is level with BM25: 0.27 against 0.26
+- The agent used 159,936 tokens on these cases. BM25 used none
+- With the current instructions the agent submitted an answer on 5 of 5 cases and found at least one changed file on 3
+- Files that never count fell from 5 of 25 agent picks to 3. All 3 were on one case, so the instruction is not always followed
+- One run of each cannot show how much of the gain comes from the new instructions and how much is chance
 - Five cases are far too few to say which method is better
 
-![Evaluation summaries for keyword search and the agent](docs/images/results.png)
-
-![Compare command showing 2 cases gained and none lost](docs/images/compare.png)
-
 ### Score against BM25
-An agent `eval` prints this after its summary. For the 5 cases above:
+An agent `eval` prints this after its summary. For the run with the current instructions:
 
 ```text
 Against keyword search (BM25) on the same cases: 5
-recall@5   agent: 0.09   bm25: 0.00   difference: +0.09
-cases      better: 2   worse: 0   same: 3
+recall@5   agent: 0.27   bm25: 0.26   difference: +0.02
+cases      better: 2   worse: 1   same: 2
 ```
 
-- Difference is the agent's recall at 5 minus BM25's. Above zero means the agent found more of the changed files
+- Difference is the agent's recall at 5 minus BM25's, worked out before rounding. Above zero means the agent found more of the changed files
 - Better, worse and same count cases by their own recall at 5
 - Only cases the run was scored on are compared, so a case that ended in a provider error is left out of both
 - No model is called for BM25. The score is also saved in the run's `summary.json` as `against_bm25`
 - To add it to an older run, repeat its `eval` command with the same `--run-id`. Saved cases are not run again
+- That works only while the agent's instructions are the same as when the run was saved
+- A keyword run saved before BM25 skipped files that never count cannot be continued. Use a new `--run-id`
 
 ## Safety
 - The tools read one old commit only and never run code from a repository

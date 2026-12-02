@@ -1,6 +1,7 @@
 import pytest
 from conftest import git
-from eval import bm25
+from eval import bm25, keyword
+from schema import Case
 
 
 def commit(repo, files):
@@ -72,6 +73,28 @@ def test_bm_04_a_second_run_reads_the_cache(tmp_path, monkeypatch):
 
     monkeypatch.setattr(bm25, "read_blobs", fail)
     assert rank(tmp_path / "r", sha, "history", tmp_path) == first
+
+
+def test_only_kept_files_are_named(tmp_path):
+    sha = commit(tmp_path / "r", {"a.py": "window", "b.py": "history", "c.py": "history history"})
+    kept = rank(tmp_path / "r", sha, "history", tmp_path, k=2, keep=lambda path: path != "c.py")
+    assert kept == ["b.py", "a.py"]
+
+
+def test_the_baseline_leaves_out_files_that_never_count(tmp_path):
+    words = "history is lost after refresh"
+    sha = commit(
+        tmp_path / "r",
+        {
+            "tests/test_store.py": words,
+            "docs/history.rst": words,
+            "README.md": words,
+            "src/store.py": "history",
+        },
+    )
+    case = Case("owner/name", 1, 1, "History lost", "after refresh", sha, ["src/store.py"], "")
+    result = keyword.predict(case, tmp_path / "r", "run")
+    assert [item["path"] for item in result["files"]] == ["src/store.py"]
 
 
 def test_bm_05_files_added_later_are_absent(tiny_repo, tmp_path):
